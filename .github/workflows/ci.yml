@@ -96,6 +96,7 @@ jobs:
           cd server
           PBS_CORS_ORIGINS=http://127.0.0.1:3001 \
           PBS_SOURCE_URL=https://example.org/private-bookshelf \
+          PBS_TTS_ACCOUNTS_FILE="$GITHUB_WORKSPACE/client/tests/e2e/mock-voices.json" \
           nohup node src/main.ts > /tmp/pbs-api.log 2>&1 & echo $! > /tmp/pbs-api.pid
           cd ../client
           READEST_READER_DIST=out nohup node scripts/serve-reader.mjs > /tmp/pbs-web.log 2>&1 & echo $! > /tmp/pbs-web.pid
@@ -128,6 +129,7 @@ jobs:
           node tests/e2e/admin-crud.mjs
           node tests/e2e/admin-audit.mjs
           node tests/e2e/reading-plan.mjs
+          node tests/e2e/admin-chapter-workspace.mjs
           node tests/e2e/epub-import.mjs
           node tests/e2e/ai-analysis.mjs
           node tests/e2e/tts-managed.mjs

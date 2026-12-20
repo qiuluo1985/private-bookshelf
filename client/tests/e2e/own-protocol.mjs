@@ -47,10 +47,14 @@ step('books listed', (shelfText.match(/示例/g) || []).length);
 // 3) Voice catalog from the server, with filters.
 await page.getByRole('button', { name: '设置', exact: true }).click();
 await page.getByRole('button', { name: '筛选', exact: true }).click();
-await page.getByLabel('性别', { exact: true }).selectOption('女声');
-await page.waitForTimeout(500);
-const femaleText = await page.locator('body').innerText();
-assert.ok(femaleText.includes('晓晓') || femaleText.includes('Serena'));
+const gender = page.getByLabel('性别', { exact: true });
+await gender.selectOption({ label: '女声' });
+await page.getByRole('status').filter({ hasText: '找到 4 个音色' }).waitFor();
+const results = page.getByRole('listbox').getByRole('option');
+assert.equal(await results.count(), 4);
+for (const label of ['晓晓', '晓伊', 'Serena', 'Aria']) {
+  assert.equal(await results.filter({ hasText: label }).count(), 1);
+}
 step('female voices', 'present');
 await page.getByRole('button', { name: '关闭', exact: true }).click();
 

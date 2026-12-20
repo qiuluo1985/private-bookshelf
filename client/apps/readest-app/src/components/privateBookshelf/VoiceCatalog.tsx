@@ -1,10 +1,8 @@
 import {
   Button,
   Combobox,
-  ComboboxInput,
   ComboboxOption,
   ComboboxOptions,
-  Select,
 } from '@headlessui/react';
 import {
   useEffect,
@@ -16,15 +14,14 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { VoiceFilterPanel } from './VoiceFilterPanel';
+import type { VoiceFilterOptions } from './VoiceFilterControls';
 import {
   LuCheck,
-  LuCircleX,
   LuLoaderCircle,
   LuPause,
   LuPlay,
-  LuSearch,
   LuSearchX,
-  LuSlidersHorizontal,
   LuX,
 } from 'react-icons/lu';
 
@@ -51,6 +48,11 @@ export type VoiceCatalogProps = {
   searchLabel?: string;
   mode?: 'book' | 'audition' | 'group' | 'plan';
   previewBusy?: boolean;
+  rolePicker?: boolean;
+  progress?: number;
+  actualVoiceLabel?: string;
+  previewId?: string;
+  onFilterChange?: () => void;
   children?: ReactNode;
 };
 
@@ -76,7 +78,7 @@ const providerNames = new Map([
   ['mock', 'Mock'],
 ]);
 
-function languageName(language: string) {
+export function languageName(language: string) {
   if (!language) return '';
   const code = language.replaceAll('_', '-');
   if (/^(zh(-hans)?(-cn)?|cmn(-cn)?)$/i.test(code)) return '普通话';
@@ -118,10 +120,6 @@ function describe(voice: CatalogVoice) {
 }
 
 type CatalogRow = ReturnType<typeof describe>;
-
-function CatalogInput({ 'aria-controls': controls, ...props }: ComponentPropsWithRef<'input'>) {
-  return <input {...props} aria-controls={controls && `${controls}-listbox`} />;
-}
 
 function CatalogOptions({
   id,
@@ -191,13 +189,14 @@ export function VoiceCatalog({
   recent = emptyRecent,
   autoFocus,
   mode = 'book',
-  previewBusy,
+  previewBusy, rolePicker, progress, actualVoiceLabel, previewId, onFilterChange,
   searchLabel = '搜索音色、语言或供应商',
   children,
 }: VoiceCatalogProps) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'all' | 'recent' | 'group'>('all');
   const [expanded, setExpanded] = useState(false);
+  useEffect(() => { if (rolePicker) onFilterChange?.(); }, [rolePicker, onFilterChange, query, scope]);
   const [navigating, setNavigating] = useState(false);
   const [selected, setSelected] = useState(emptyFilters);
   const input = useRef<HTMLInputElement>(null);
@@ -283,6 +282,7 @@ export function VoiceCatalog({
     const busy = loadingId === voice.id;
     const playing = playingId === voice.id;
     const Icon = busy ? LuLoaderCircle : playing ? LuPause : LuPlay;
+    const actual = rolePicker && actualVoiceLabel && voice.id === previewId;
     return (
       <ComboboxOption
         as={CatalogOption}
@@ -316,13 +316,13 @@ export function VoiceCatalog({
               mousePreview.current = undefined;
             }}
           >
-            <Icon size={17} aria-hidden='true' />
+            <Icon size={17} aria-hidden='true' />{rolePicker && (playing ? '停止' : busy ? '加载' : '试听')}
           </Button>
         )}
       >
         <span className='vc-summary'>
           <strong>{voice.label}</strong>
-          {voice.id === current && <em>当前</em>}
+          {!rolePicker && voice.id === current && <em>当前</em>}
           {voice.disabled ? (
             <em>不可用</em>
           ) : busy ? (
@@ -330,10 +330,11 @@ export function VoiceCatalog({
           ) : playing ? (
             <em>试听中</em>
           ) : null}
-          <small>{detail}</small>
+          <small>{actual ? `实际发声 · ${actualVoiceLabel}` : detail}</small>
+          {rolePicker && playing && <progress aria-label='试听进度' max={1} value={progress ?? 0} />}
         </span>
         {mode !== 'audition' && (
-          <span className='vc-mark'>
+          rolePicker ? <span className='vc-select'>{voice.id === current ? '当前' : voice.kind === 'group' ? '选用此组' : '选用'}</span> : <span className='vc-mark'>
             {voice.id === value && <LuCheck size={14} aria-hidden='true' />}
           </span>
         )}
@@ -352,51 +353,32 @@ export function VoiceCatalog({
           if (row && !pending) onSelect(row.voice.id);
         }}
       >
-        <div className='vc-search'>
-          <LuSearch size={18} aria-hidden='true' />
-          <ComboboxInput
-            as={CatalogInput}
-            ref={input}
-            aria-label={searchLabel}
-            placeholder='搜索音色、语言或供应商'
-            data-autofocus={focusSearch || undefined}
-            autoComplete='off'
-            spellCheck={false}
-            enterKeyHint='search'
-            displayValue={() => query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setNavigating(false);
-            }}
-            onBlur={() => setNavigating(false)}
-            onKeyDownCapture={(event) => {
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') setNavigating(true);
-              if (touch && event.key === 'Enter' && !event.nativeEvent.isComposing && !navigating) {
-                event.preventDefault();
-                event.stopPropagation();
-                event.currentTarget.blur();
-              }
-            }}
-          />
-          {query && (
-            <Button
-              type='button'
-              aria-label='清空搜索'
-              onClick={() => {
-                setQuery('');
-                if (focusSearch) input.current?.focus();
-              }}
-            >
-              <LuCircleX size={18} />
-            </Button>
-          )}
-          {touch && (
-            <Button type='button' className='vc-collapse' onClick={() => input.current?.blur()}>
-              收起
-            </Button>
-          )}
-        </div>
-        <div className='vc-tools'>
+        <VoiceFilterPanel
+          query={query}
+          onQueryChange={(value) => { setQuery(value); setNavigating(false); }}
+          placeholder={rolePicker ? '搜索音色名称' : '搜索音色、语言或供应商'}
+          ariaLabel={searchLabel}
+          count={available}
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+          values={selected}
+          options={fields.reduce((result, key, index) => ({ ...result, [key]: filterOptions[index]?.map((label) => ({ value: label, label })) ?? [] }), {} as VoiceFilterOptions)}
+          onChange={(key, value) => {
+            onFilterChange?.();
+            setSelected((previous) => ({ ...previous, [key]: value }));
+          }}
+          inputMode='combobox'
+          inputRef={input}
+          autoFocus={focusSearch}
+          onInputBlur={() => setNavigating(false)}
+          onInputKeyDownCapture={(event) => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') setNavigating(true);
+            if (touch && event.key === 'Enter' && !event.nativeEvent.isComposing && !navigating) {
+              event.preventDefault(); event.stopPropagation(); event.currentTarget.blur();
+            }
+          }}
+        />
+        {!rolePicker && <div className='vc-tools'>
           <Button
             type='button'
             aria-pressed={scope === 'all'}
@@ -422,33 +404,7 @@ export function VoiceCatalog({
               音色组
             </Button>
           )}
-          <Button type='button' aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            <LuSlidersHorizontal size={16} aria-hidden='true' />
-            筛选
-          </Button>
-        </div>
-        {expanded && (
-          <div className='vc-fields'>
-            {fields.map((key, index) => (
-              <Select
-                key={key}
-                aria-label={filters[key]}
-                value={selected[key]}
-                onChange={(event) => {
-                  const label = event.target.value;
-                  setSelected((previous) => ({ ...previous, [key]: label }));
-                }}
-              >
-                <option value=''>全部{filters[key]}</option>
-                {filterOptions[index]?.map((label) => (
-                  <option key={label} value={label}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            ))}
-          </div>
-        )}
+        </div>}
         {(pending || activeFilters.length > 0 || query.trim() || scope !== 'all') && (
           <div className='vc-chips'>
             {activeFilters.map((key) => (
@@ -512,6 +468,9 @@ export function VoiceCatalog({
         .pbs-voice-catalog button:focus-visible { outline: 2px solid var(--vc-accent); outline-offset: -2px; }
         .vc-search, .vc-tools, .vc-chips { flex: none; display: flex; align-items: center; gap: 6px; color: var(--vc-muted); }
         .vc-search { padding: 0 10px; min-height: 46px; border-radius: 11px; background: var(--vc-field); }
+        .vc-filter-button { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; padding-inline: 10px; border: 1px solid var(--vc-line); border-radius: 10px; color: var(--vc-accent); background: transparent; white-space: nowrap; }
+        .vc-filter-button[aria-expanded=true] { background: var(--vc-soft); }
+        .vc-role-fields { margin-top: 6px; }
         .vc-search:focus-within { box-shadow: inset 0 0 0 2px var(--vc-accent); }
         .pbs-voice-catalog .vc-search input { flex: 1; width: 0; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--vc-ink); font: inherit; font-size: 16px; outline: none; }
         .pbs-voice-catalog .vc-search input::placeholder { color: var(--vc-muted); }
