@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { auth, jsonBody, startTestServer, type TestApp } from "./helpers.ts";
+import { findUserByUsername } from "../src/db.ts";
 
 let app: TestApp;
 let adminToken: string;
@@ -68,8 +69,6 @@ test("create/update/disable a book; ACL still gates chapter reads", async () => 
   assert.ok(!kidBooks.books.some((b) => b.id === book.id));
   assert.equal((await app.request(`/api/books/${book.id}/chapters/1`, auth(kidToken))).status, 404);
 
-  // Editing chapters invalidates the analysis cache key.
-  await app.request(`/api/books/${book.id}/analysis:ensure`, auth(adminToken, jsonBody({})));
   const beforeHash = (app.db.prepare("SELECT content_hash FROM books WHERE id = ?").get(book.id) as { content_hash: string }).content_hash;
   const updated = await app.request(`/api/admin/books/${book.id}`, auth(adminToken, jsonBody({
     title: "管理测试书", chapters: [{ title: "第一章", text: "完全不同的新正文。" }],
@@ -77,7 +76,6 @@ test("create/update/disable a book; ACL still gates chapter reads", async () => 
   assert.equal(updated.status, 200);
   const afterHash = (app.db.prepare("SELECT content_hash FROM books WHERE id = ?").get(book.id) as { content_hash: string }).content_hash;
   assert.notEqual(afterHash, beforeHash);
-  assert.equal((app.db.prepare("SELECT COUNT(*) AS n FROM analysis_jobs WHERE book_id = ?").get(book.id) as { n: number }).n, 0);
   const text = (await (await app.request(`/api/books/${book.id}/chapters/1`, auth(adminToken))).json()) as { chapter: { text: string } };
   assert.match(text.chapter.text, /完全不同的新正文/);
 
@@ -103,6 +101,7 @@ test("create/update a user with all three policies; child accounts cannot be adm
   const books = (await (await app.request("/api/books", auth(studentToken))).json()) as { books: Array<{ age_min: number | null }> };
   assert.ok(books.books.every((b) => b.age_min !== null && b.age_min <= 8));
 
+  assert.equal((await app.request('/api/account/reauth', auth(adminToken, jsonBody({ password: app.config.adminPassword })))).status, 200);
   // Admin role requires policy=all.
   const denied = await app.request(`/api/admin/users/${user.id}`, auth(adminToken, jsonBody({
     role: "admin", policy: "allowlist",
@@ -121,7 +120,8 @@ test("create/update a user with all three policies; child accounts cannot be adm
   assert.ok(listed);
   assert.equal(listed.role, "admin");
   assert.equal(listed.policy, "all");
-  assert.equal(listed.active_session_count, 1);
+  assert.equal(listed.active_session_count, 0);
+  assert.equal((await app.request('/api/admin/users', auth(studentToken))).status, 401);
   assert.equal(Object.hasOwn(listed, 'access_token'), false);
   assert.equal(Object.hasOwn(listed, 'refresh_token'), false);
 });
@@ -141,6 +141,7 @@ test("last enabled administrator survives suspension, demotion and concurrent up
   const deniedAudit = isolated.db.prepare(`SELECT actor_id, target, detail FROM audit_log
     WHERE action = 'admin.user.update' AND outcome = 'denied' ORDER BY rowid`);
 
+  assert.equal((await isolated.request('/api/account/reauth', auth(token, jsonBody({ password: credential })))).status, 200);
   const backupCredential = randomUUID();
   const backup = await isolated.request(usersPath, auth(token, jsonBody({
     username: "backup-admin", password: backupCredential, role: "admin", disabled: true,
@@ -175,6 +176,7 @@ test("last enabled administrator survives suspension, demotion and concurrent up
 
   assert.equal((await update(token, backupId, { disabled: false })).status, 200);
   const otherToken = await isolated.login("backup-admin", backupCredential);
+  assert.equal((await isolated.request('/api/account/reauth', auth(otherToken, jsonBody({ password: backupCredential })))).status, 200);
   const responses = await Promise.all([
     update(token, admin.id, { disabled: true }),
     update(otherToken, backupId, { disabled: true }),
@@ -227,8 +229,8 @@ test("management preview and existing reader routes reflect group revocation imm
   assert.equal((await app.request(`${bookPath}/file`, auth(token))).status, 200);
   assert.equal((await callAdmin(`/book-groups/${group.id}`, { method: "DELETE" })).status, 200);
   assert.equal(await preview(), false);
-  for (const path of [bookPath, `${bookPath}/file`, `${bookPath}/chapters/1`, `${bookPath}/analysis`,
-    `/api/me/books/${book.id}/cast`, `/api/me/books/${book.id}/progress`]) {
+  for (const path of [bookPath, `${bookPath}/file`, `${bookPath}/chapters/1`, `${bookPath}/book-cast`,
+    `${bookPath}/cast/prepare?chapter_ordinal=1`, `/api/me/books/${book.id}/progress`]) {
     assert.equal((await app.request(path, auth(token))).status, 404, path);
   }
   const tts = jsonBody({ book_id: book.id, text: "正文。", voice_id: "zh-neutral-1" });
@@ -248,4 +250,15 @@ test("invalid admin input is rejected without leaking internals", async () => {
   assert.equal(duplicate.status, 409);
   const body = (await badBook.json()) as { error: string };
   assert.ok(!body.error.includes("/Users/") && !body.error.includes("PBS_"));
+});
+
+test("updating a user to an existing username returns a conflict", async () => {
+  const guest = findUserByUsername(app.db, "guest")!;
+  assert.equal((await app.request('/api/account/reauth', auth(adminToken, jsonBody({ password: app.config.adminPassword })))).status, 200);
+  const response = await app.request(`/api/admin/users/${guest.id}`, auth(adminToken, jsonBody({
+    username: "admin",
+  }, { method: "PUT" })));
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), { error: "username already exists", code: "username_exists" });
+  assert.equal(findUserByUsername(app.db, "guest")?.id, guest.id);
 });

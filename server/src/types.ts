@@ -8,10 +8,11 @@ export type Gender = "male" | "female" | "neutral" | "unknown";
 export type User = {
   id: string;
   username: string;
-  passwordHash: string;
+  passwordHash: string | null;
   displayName: string;
   role: Role;
   disabled: boolean;
+  pending?: boolean;
   policy: Policy;
   accessScope?: AccessScope;
   ageLimit: number | null;
@@ -81,14 +82,6 @@ export type ProviderVoice = Voice & {
   providerVoiceId: string;
 };
 
-export type AnalysisStatus = "queued" | "running" | "ready" | "failed" | "none";
-
-export type CastBinding = {
-  characterId: string;
-  voiceId: string;
-  rate: number;
-};
-
 export type UsageRow = {
   userId: string;
   username: string;
@@ -97,5 +90,3 @@ export type UsageRow = {
   chars: number;
   requests: number;
 };
-
-export type HttpErrorShape = { error: string; message: string };
