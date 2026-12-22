@@ -64,20 +64,23 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
           onClick={() => onSetActionTab('toc')}
         />
       )}
-      <Button
-        label={_('Color')}
-        icon={<ColorIcon className={clsx(actionTab === 'color' && 'text-blue-500')} />}
-        className={isPrivateReader ? 'pbs-tool-color' : undefined}
-        onClick={() => onSetActionTab('color')}
-      />
-      {isPrivateReader ? (
+      {/* In-book order is 目录/人物/配色/排版/听书 everywhere (detail and
+          reader share one bar; items must not swap places between scopes). */}
+      {isPrivateReader && (
         <Button
           label='人物'
           icon={<PeopleIcon className={clsx(peopleOpen && 'text-blue-500')} />}
           className='pbs-tool-people'
           onClick={() => setPeopleOpen(true)}
         />
-      ) : (
+      )}
+      <Button
+        label={_('Color')}
+        icon={<ColorIcon className={clsx(actionTab === 'color' && 'text-blue-500')} />}
+        className={isPrivateReader ? 'pbs-tool-color' : undefined}
+        onClick={() => onSetActionTab('color')}
+      />
+      {!isPrivateReader && (
         <Button
           label={_('Reading Progress')}
           icon={<SliderIcon className={clsx(actionTab === 'progress' && 'text-blue-500')} />}

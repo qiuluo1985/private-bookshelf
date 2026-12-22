@@ -258,6 +258,10 @@ function FloatingBall({ isPlaying, isWaiting, label, onToggle, onDock }: {
     x: Math.min(Math.max(x, -size / 2 + 24), window.innerWidth - 24),
     y: Math.min(Math.max(y, 8), window.innerHeight - size - 8),
   });
+  // In hemisphere state only ~32px shows; shift the icon into that exposed
+  // strip so it is never clipped by the screen edge.
+  const viewportWidth = typeof window === 'undefined' ? 0 : window.innerWidth;
+  const iconShift = pos.x < 0 ? 12 : viewportWidth && pos.x + size > viewportWidth ? -12 : 0;
   return (
     <button type='button' className='pbs-ball' data-testid='pbs-floating-ball' aria-label={label}
       style={{ left: pos.x, top: pos.y }}
@@ -283,7 +287,9 @@ function FloatingBall({ isPlaying, isWaiting, label, onToggle, onDock }: {
         else if (pos.x > window.innerWidth - size - 28) setPos({ x: window.innerWidth - size / 2 - 4, y: pos.y });
       }}
       onPointerCancel={() => { drag.current = null; }}>
-      {isPlaying || isWaiting ? <Pause size={24} /> : <Play size={24} />}
+      <span className='pbs-ball-icon' style={{ transform: `translateX(${iconShift}px)` }}>
+        {isPlaying || isWaiting ? <Pause size={24} /> : <Play size={24} />}
+      </span>
     </button>
   );
 }
