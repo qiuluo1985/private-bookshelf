@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>private-bookshelf 移动端原型 · 融合 Dock 按需显示与形态 morph</title>
+<style>
+  :root{
+    --page-bg:#e7ebe6; --page-ink:#17302a; --page-sub:#5b6f68;
+    --accent:#106454; --accent-deep:#0b4a3d; --card:#f4f6f2; --line:#cfd8d1;
+    --radius:18px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{color-scheme:light}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(900px 520px at 12% -8%, #d7e4da 0%, transparent 60%),
+      radial-gradient(800px 600px at 105% 110%, #d9e2d4 0%, transparent 55%),
+      var(--page-bg);
+    color:var(--page-ink); min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;transition:transform .12s ease,background .15s ease,opacity .15s ease}
+  button:active{transform:scale(.96)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+
+  .wrap{max-width:1160px;margin:0 auto;padding:34px 28px 56px;display:grid;grid-template-columns:440px 1fr;gap:52px;align-items:start}
+  .stage{position:sticky;top:24px;display:flex;flex-direction:column;align-items:center;gap:16px}
+
+  .scheme-seg{display:flex;background:#dbe3dc;border-radius:999px;padding:4px;gap:2px;max-width:94vw}
+  .scheme-seg button{min-height:44px;padding:0 16px;border-radius:999px;font-size:14.5px;font-weight:600;color:var(--page-sub);white-space:nowrap}
+  .scheme-seg button.on{background:#fdfefc;color:var(--accent-deep);box-shadow:0 2px 10px rgba(16,60,48,.16)}
+  .stage-hint{font-size:14px;color:var(--page-sub);text-align:center;line-height:1.6;max-width:380px}
+  .stage-hint b{color:var(--accent-deep)}
+  .guide-toggle{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.55);font-size:14px;font-weight:600;color:var(--page-sub)}
+  .guide-toggle .dot{width:34px;height:20px;border-radius:999px;background:#c3cfc6;position:relative;transition:background .2s;flex:none}
+  .guide-toggle .dot::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .guide-toggle.on{color:var(--accent-deep)}
+  .guide-toggle.on .dot{background:var(--accent)}
+  .guide-toggle.on .dot::after{left:16px}
+  .state-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+  .state-chips span{font-size:13px;font-weight:650;color:var(--page-sub);background:rgba(255,255,255,.5);border:1px solid var(--line);border-radius:999px;padding:7px 12px;transition:all .3s ease}
+  .state-chips span.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(16,100,84,.35)}
+  .demo-btn{min-height:48px;padding:0 22px;border-radius:999px;background:var(--accent);color:#fff;font-size:15px;font-weight:700;box-shadow:0 8px 20px rgba(16,100,84,.35)}
+  .demo-btn:active{transform:scale(.96)}
+
+  .phone{
+    width:min(392px,94vw);height:min(844px,calc(100dvh - 200px));min-height:640px;
+    background:#101613;border-radius:56px;padding:11px;position:relative;flex:none;
+    box-shadow:0 40px 80px -28px rgba(14,44,36,.5),0 12px 28px rgba(14,44,36,.22),inset 0 0 0 2px #2a332e;
+  }
+  .phone::before,.phone::after{content:"";position:absolute;right:-2.5px;width:3px;border-radius:2px;background:#2a332e}
+  .phone::before{top:190px;height:88px}
+  .phone::after{top:292px;height:56px}
+  .screen{position:relative;width:100%;height:100%;border-radius:46px;overflow:hidden;background:var(--bg);color:var(--ink);transition:background .35s ease,color .35s ease}
+  .screen[data-theme="light"]{--bg:#f6f6f2;--surface:#ffffff;--surface2:#eef1ec;--ink:#1d2c27;--sub:#5f7068;--faint:#7c8d84;--line:#e0e6df;--accent:#106454;--on-accent:#ffffff;--accent-soft:#dcebe2;--glass:rgba(250,251,248,.9);--reader-bg:#fbfaf5;--hl:#cfe5d6;--shadow:0 10px 30px rgba(20,50,40,.14)}
+  .screen[data-theme="sepia"]{--bg:#f1e7d2;--surface:#faf2df;--surface2:#eadfc6;--ink:#3c3122;--sub:#75644a;--faint:#94805c;--line:#dfd0ae;--accent:#12685a;--on-accent:#fff8ea;--accent-soft:#e6dcbc;--glass:rgba(248,240,220,.92);--reader-bg:#f6ecd6;--hl:#ecd9a4;--shadow:0 10px 30px rgba(90,66,20,.18)}
+  .screen[data-theme="green"]{--bg:#dbe7d1;--surface:#eaf2e0;--surface2:#cfdfc2;--ink:#24351f;--sub:#4f6247;--faint:#71856a;--line:#b9cdae;--accent:#2e6b3e;--on-accent:#f2f8ec;--accent-soft:#c9dec0;--glass:rgba(232,242,222,.92);--reader-bg:#e6f0da;--hl:#bcd8a8;--shadow:0 10px 30px rgba(46,80,40,.18)}
+  .screen[data-theme="gray"]{--bg:#e8e9ea;--surface:#f5f5f5;--surface2:#dcdede;--ink:#26282a;--sub:#5d6165;--faint:#7e8388;--line:#d2d4d6;--accent:#3d5a73;--on-accent:#ffffff;--accent-soft:#d7e0e8;--glass:rgba(245,245,245,.92);--reader-bg:#f2f2f1;--hl:#cfdbe6;--shadow:0 10px 30px rgba(40,50,60,.16)}
+  .screen[data-theme="parchment"]{--bg:#e9dcc0;--surface:#f4ead2;--surface2:#e0cfab;--ink:#40331d;--sub:#77643f;--faint:#968257;--line:#d8c294;--accent:#7c4f16;--on-accent:#fff8ea;--accent-soft:#e8d9b4;--glass:rgba(244,234,210,.93);--reader-bg:#efe2c4;--hl:#e3cb92;--shadow:0 10px 30px rgba(100,74,30,.2)}
+  .screen[data-theme="mist"]{--bg:#dfe8ee;--surface:#eef4f8;--surface2:#cfdde8;--ink:#22333f;--sub:#4e6678;--faint:#70899c;--line:#c2d3df;--accent:#2f6385;--on-accent:#ffffff;--accent-soft:#c9dcea;--glass:rgba(238,244,248,.92);--reader-bg:#e8f0f5;--hl:#bcd4e6;--shadow:0 10px 30px rgba(40,70,95,.18)}
+  .screen[data-theme="pink"]{--bg:#f0e0dc;--surface:#faf0ec;--surface2:#e8d2cc;--ink:#3f2a28;--sub:#7a5a55;--faint:#9c7a73;--line:#e0c4bc;--accent:#9c4a52;--on-accent:#fff5f2;--accent-soft:#eed3cd;--glass:rgba(250,240,236,.92);--reader-bg:#f7e9e4;--hl:#ecc7bd;--shadow:0 10px 30px rgba(110,60,60,.18)}
+  .screen[data-theme="dark"]{--bg:#0f1a17;--surface:#1a2925;--surface2:#22342f;--ink:#e4ede8;--sub:#a9bfb4;--faint:#829a8e;--line:#2a3d37;--accent:#4cc2a4;--on-accent:#0c1a15;--accent-soft:#1e4034;--glass:rgba(22,36,32,.92);--reader-bg:#122019;--hl:#24503f;--shadow:0 10px 30px rgba(0,0,0,.45)}
+  .screen[data-theme="charcoal"]{--bg:#1c1d1f;--surface:#2a2b2e;--surface2:#35373b;--ink:#e8e8e6;--sub:#b8bab6;--faint:#92959a;--line:#3d3f44;--accent:#d8b36a;--on-accent:#211a0d;--accent-soft:#3d382a;--glass:rgba(38,39,42,.93);--reader-bg:#212224;--hl:#4a4230;--shadow:0 10px 30px rgba(0,0,0,.5)}
+  .screen[data-theme="inkgreen"]{--bg:#0c211b;--surface:#143129;--surface2:#1c4034;--ink:#e2efe6;--sub:#a9c8b6;--faint:#7fa08d;--line:#24503f;--accent:#5fd0a8;--on-accent:#0a1f17;--accent-soft:#1a4536;--glass:rgba(18,44,36,.93);--reader-bg:#0f2a21;--hl:#25604a;--shadow:0 10px 30px rgba(0,0,0,.5)}
+  @property --dockH{syntax:"<length>";inherits:true;initial-value:74px}
+  .screen{--dockH:74px;--tabH:74px;transition:--dockH .48s cubic-bezier(.32,1.12,.36,1),background .35s ease,color .35s ease}
+  .screen[data-form="expanded"]{--dockH:146px}
+
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:30px;border-radius:999px;background:#0a0d0b;z-index:70}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 34px;z-index:65;font-size:15px;font-weight:600;pointer-events:none}
+  .statusbar .sicons{display:flex;align-items:center;gap:6px}
+  .statusbar svg{display:block}
+
+  .view{position:absolute;inset:0;padding:60px 0 calc(var(--dockH) + 18px);overflow-y:auto;overflow-x:hidden;display:none;scrollbar-width:none}
+  .view::-webkit-scrollbar{display:none}
+  .view.active{display:block}
+  .view-pad{padding:0 20px}
+  .view h1{font-size:27px;font-weight:700}
+  .view .lede{color:var(--sub);font-size:14px;margin-top:4px}
+
+  .search{margin:16px 20px 4px;display:flex;align-items:center;gap:9px;background:var(--surface2);border-radius:14px;padding:0 14px;height:48px;color:var(--faint)}
+  .search input{flex:1;border:none;background:none;font:inherit;font-size:16px;color:var(--ink);outline:none;min-width:0}
+  .search input::placeholder{color:var(--faint)}
+
+  .featured{margin:16px 20px 6px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow)}
+  .featured .fmeta{flex:1;min-width:0}
+  .featured .ftag{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.08em}
+  .featured .ftitle{font-size:18px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .featured .fsub{font-size:13.5px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pbar{height:5px;border-radius:99px;background:var(--surface2);margin-top:10px;overflow:hidden}
+  .pbar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .6s linear}
+  .round-play{width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;flex:none;box-shadow:0 6px 16px rgba(16,100,84,.35)}
+  /* 播放器在场时精选卡播放键退为次级，避免同屏两个醒目暂停键 */
+  .screen:not([data-form="hidden"]) .round-play{width:44px;height:44px;background:var(--surface2);color:var(--accent);box-shadow:none}
+
+  .sec-title{font-size:16px;font-weight:700;margin:22px 20px 6px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .sec-title span{font-size:12.5px;color:var(--faint);font-weight:500;text-align:right}
+  .book-row{display:flex;gap:6px;align-items:center;width:100%;padding:10px 12px 10px 20px;min-height:88px}
+  .book-main{display:flex;gap:14px;align-items:center;flex:1;min-width:0;text-align:left;min-height:68px;border-radius:14px;padding:2px 4px}
+  .book-main:active{background:var(--surface2);transform:none}
+  .book-row .bmeta{flex:1;min-width:0}
+  .book-row .btitle{font-size:17px;font-weight:650}
+  .book-row .bsub{font-size:13.5px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .book-row .pbar{margin-top:8px;max-width:200px}
+  .chev{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--faint);flex:none}
+  .chev:active{background:var(--surface2)}
+  .empty{padding:34px 20px;text-align:center;color:var(--sub);font-size:15px;line-height:1.8}
+
+  .cover{border-radius:7px;flex:none;position:relative;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:9px 8px;box-shadow:inset 3px 0 6px rgba(0,0,0,.22),0 4px 10px rgba(0,0,0,.18);text-align:left}
+  .cover .ct{font-family:"Songti SC","Noto Serif SC",serif;font-weight:700;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+  .cover .ca{font-size:10px;opacity:.88;letter-spacing:.14em}
+  .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 45%);pointer-events:none}
+  .cover.sm{width:44px;height:62px;padding:8px 7px}.cover.sm .ct{font-size:12px}.cover.sm .ca{display:none}
+  .cover.md{width:58px;height:80px}.cover.md .ct{font-size:14px}
+  .cover.lg{width:116px;height:160px;border-radius:10px;padding:14px 12px}.cover.lg .ct{font-size:24px}.cover.lg .ca{font-size:12px}
+  .cover.xl{width:168px;height:230px;border-radius:14px;padding:20px 16px}.cover.xl .ct{font-size:33px}.cover.xl .ca{font-size:14px}
+
+  .back-row{display:flex;align-items:center;padding:0 12px}
+  .back-btn{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 12px 0 6px;font-size:16px;font-weight:600;color:var(--accent);border-radius:12px}
+  .back-btn:active{background:var(--surface2)}
+  .detail-head{display:flex;gap:18px;padding:10px 20px 0}
+  .detail-head .dmeta{flex:1;min-width:0;padding-top:6px}
+  .detail-head h2{font-size:24px;line-height:1.3}
+  .detail-head .dauthor{color:var(--sub);margin-top:6px;font-size:15px}
+  .detail-head .dstat{color:var(--sub);font-size:13.5px;margin-top:12px;line-height:1.75}
+  .detail-actions{display:flex;gap:12px;padding:20px}
+  .btn-primary{flex:1;min-height:52px;border-radius:16px;background:var(--accent);color:var(--on-accent);font-size:16.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn-ghost{flex:1;min-height:52px;border-radius:16px;background:var(--surface2);color:var(--ink);font-size:16.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+  .intro{padding:2px 20px 0;font-size:16px;line-height:1.85}
+  /* 人物是书内内容：详情页整行入口，一眼可见、整行可点 */
+  .people-entry{display:flex;align-items:center;gap:12px;width:calc(100% - 40px);margin:0 20px 4px;min-height:66px;padding:10px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-align:left;box-shadow:var(--shadow)}
+  .people-entry:active{background:var(--surface2)}
+  .pe-icon{width:42px;height:42px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+  .pe-meta{flex:1;min-width:0}
+  .pe-title{display:block;font-size:16.5px;font-weight:700}
+  .pe-sub{display:block;font-size:13.5px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .people-entry>svg{color:var(--faint);flex:none}
+  .people-title{font-size:25px}
+  .people-empty{margin:18px 20px 0;background:var(--surface);border:1px dashed var(--line);border-radius:20px;padding:28px 22px;text-align:center}
+  .people-empty .pe-icon{margin:0 auto 14px;width:52px;height:52px}
+  .pe-empty-title{font-size:17px;font-weight:700}
+  .people-empty p{font-size:14.5px;color:var(--sub);line-height:1.75;margin-top:8px}
+  /* 跳进度并入目录面板顶部，不再占底栏工具位 */
+  .reader-panel .toc-prog{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .reader-panel .toc-prog input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
+  .reader-panel .toc-prog .prow b{color:var(--accent)}
+  .toc-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:0 20px;min-height:54px;font-size:16px}
+  .toc-row:active{background:var(--surface2);transform:none}
+  .toc-row .tn{color:var(--faint);font-size:13px;width:30px;flex:none;font-variant-numeric:tabular-nums}
+  .toc-row .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toc-row.cur{color:var(--accent);font-weight:700}
+  .toc-row .tstate{font-size:12.5px;color:var(--faint);flex:none}
+  .toc-row.cur .tstate{color:var(--accent)}
+
+  .view.reader{padding:0;overflow:hidden;background:var(--reader-bg)}
+  /* 正文可滚动：上留白让章节标题完整避开顶栏，下留白让末行能滚出 Dock 上方 */
+  .reader-scroll{position:absolute;inset:0;padding:126px 26px calc(var(--dockH) + 28px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;transition:padding-top .25s ease;outline:none}
+  .reader-scroll::-webkit-scrollbar{display:none}
+  .chrome-hidden .reader-scroll{padding-top:74px}
+  .reader-title{font-family:"Songti SC","Noto Serif SC",serif;font-size:23px;font-weight:700;text-align:center;margin:0 0 24px}
+  .reader-body{font-family:"Songti SC","Noto Serif SC","STSong",serif;line-height:1.95;text-align:justify}
+  .reader-body p{margin-bottom:1.05em;text-indent:2em;border-radius:8px}
+  .reader-body .sent{border-radius:5px;transition:background .3s ease}
+  .reader-body .sent.current{background:var(--hl)}
+  .reader-body p.current-para{background:var(--hl)}
+  /* 页码只在沉浸态（顶栏与 Tab Bar 工具内容隐藏）时出现在底部槽位，不与播放器进度重复 */
+  .page-ind{position:absolute;left:0;right:0;bottom:27px;text-align:center;font-size:12.5px;color:var(--faint);z-index:41;pointer-events:none;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .25s ease}
+  .chrome-hidden .page-ind{opacity:1}
+  .reader-top{position:absolute;top:0;left:0;right:0;z-index:20;padding:56px 14px 10px;display:flex;align-items:center;gap:6px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line);transition:opacity .25s ease,transform .25s ease}
+  .reader-top .rt-title{flex:1;text-align:center;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink);flex:none}
+  .icon-btn:active{background:var(--surface2)}
+  .icon-btn.on{color:var(--accent)}
+  /* 书内没有第二条栏：同一条 Tab Bar 的内容随作用域换成书内五项（.tabrow.book-tools），
+     与首页共用同一容器、高度、毛玻璃与按钮样式，没有胶囊背景/边框/圆角盒子 */
+  .chrome-hidden .reader-top{opacity:0;transform:translateY(-12px);pointer-events:none}
+  .screen.chrome-hidden .book-tools{opacity:0;transform:translateY(14px);pointer-events:none}
+  .reader-panel{position:absolute;left:14px;right:14px;bottom:calc(var(--dockH) + 12px);z-index:21;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px 18px;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .22s ease,transform .22s ease;max-height:46%;overflow-y:auto;scrollbar-width:none}
+  .reader-panel::-webkit-scrollbar{display:none}
+  .reader-panel.show{opacity:1;transform:none;pointer-events:auto}
+  .reader-panel h3{font-size:14px;color:var(--sub);margin-bottom:12px}
+  .font-ctl{display:flex;align-items:center;gap:14px}
+  .font-ctl button{min-width:56px;min-height:48px;border-radius:14px;background:var(--surface2);font-weight:700;font-size:16px}
+  .font-ctl .fv{flex:1;text-align:center;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  .reader-panel input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
+  .reader-panel .prow{display:flex;justify-content:space-between;font-size:13.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+  .reader-panel .toc-row{padding:0 4px;min-height:50px}
+  /* 配色选择：底部 sheet 坐在 Dock 上方升起，播放器与 Tab Bar 不被遮挡，
+     上层正文只轻微压暗，点选时能直接对比预览；样式再多也只在网格里滚动 */
+  .theme-wrap{position:absolute;inset:0;z-index:35;pointer-events:none}
+  .theme-mask{position:absolute;inset:0;background:rgba(10,20,16,.24);opacity:0;transition:opacity .3s ease}
+  .theme-sheet{position:absolute;left:0;right:0;bottom:var(--dockH);max-height:64%;display:flex;flex-direction:column;background:var(--glass);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-top:1px solid var(--line);border-radius:26px 26px 0 0;box-shadow:0 -14px 40px rgba(10,30,24,.22);transform:translateY(calc(100% + var(--dockH)));visibility:hidden;transition:transform .36s cubic-bezier(.32,.72,.24,1),bottom .48s cubic-bezier(.34,1.18,.38,1),background .35s ease,visibility 0s .36s}
+  .theme-wrap.open{pointer-events:auto}
+  .theme-wrap.open .theme-mask{opacity:1}
+  .theme-wrap.open .theme-sheet{transform:none;visibility:visible;transition:transform .36s cubic-bezier(.32,.72,.24,1),bottom .48s cubic-bezier(.34,1.18,.38,1),background .35s ease}
+  .theme-sheet.dragging{transition:bottom .48s cubic-bezier(.34,1.18,.38,1),background .35s ease}
+  .theme-handle{min-height:38px;display:grid;place-items:center;cursor:grab;touch-action:none;flex:none;width:100%}
+  .theme-handle:active{cursor:grabbing}
+  .theme-handle i{width:44px;height:5px;border-radius:99px;background:var(--faint);opacity:.6;display:block}
+  .theme-head{display:flex;align-items:center;gap:10px;padding:0 18px 12px;flex:none}
+  .theme-head .th-title{font-size:18px;font-weight:750}
+  .theme-head .th-sub{flex:1;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .theme-close{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--sub);background:var(--surface2);flex:none}
+  .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:2px 18px 20px;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .theme-grid::-webkit-scrollbar{display:none}
+  .theme-card{position:relative;text-align:left;border-radius:16px;overflow:hidden;border:1.5px solid var(--line);display:flex;flex-direction:column;min-height:122px;padding:0}
+  .theme-card:active{transform:scale(.97)}
+  .theme-card.on{border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent)}
+  .theme-card .tp{flex:1;min-height:0;overflow:hidden;padding:11px 11px 9px}
+  .theme-card .tp-title{font-family:"Songti SC","Noto Serif SC",serif;font-size:13px;font-weight:700;margin-bottom:5px}
+  .theme-card .tp-text{font-family:"Songti SC","Noto Serif SC",serif;font-size:11.5px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .theme-card .tp-text mark{color:inherit;border-radius:3px;padding:0 1px}
+  .theme-card .tn-row{flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 11px;font-size:13.5px;font-weight:650}
+  .theme-card .tn-dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+  .theme-card .tp-check{position:absolute;top:8px;right:8px;width:23px;height:23px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:none;place-items:center;box-shadow:0 3px 8px rgba(10,30,24,.3)}
+  .theme-card.on .tp-check{display:grid}
+  .tab{position:relative}
+  .tab .cur-dot{position:absolute;top:5px;right:calc(50% - 20px);width:11px;height:11px;border-radius:50%;border:2px solid var(--glass);box-shadow:0 0 0 1px var(--line)}
+
+  .rel-map{margin:16px 20px 4px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 8px 6px;box-shadow:var(--shadow)}
+  .rel-map svg{width:100%;height:auto;display:block}
+  .char-card{margin:12px 20px 0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:15px 16px}
+  .char-top{display:flex;gap:13px;align-items:center}
+  .avatar{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-family:"Songti SC",serif;font-size:19px;font-weight:700}
+  .char-card .cmeta{flex:1;min-width:0}
+  .char-card .cname{font-size:16.5px;font-weight:700}
+  .char-card .cname span{font-size:12.5px;color:var(--accent);font-weight:600;margin-left:7px}
+  .char-card .cdesc{font-size:13.5px;color:var(--sub);margin-top:3px;line-height:1.55}
+  /* 音色是整行按钮：一眼能看出可点，来源（后端默认 / 临时更换）不用猜 */
+  .voice-row{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin-top:13px;padding:8px 12px;border-radius:14px;background:var(--surface2);text-align:left}
+  .voice-row:active{background:var(--accent-soft)}
+  .voice-row .vicon{width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+  .voice-row .vmeta{flex:1;min-width:0}
+  .voice-row .vname{display:block;font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .voice-row .vsource{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+  .voice-row .vsource.temp{color:var(--accent);font-weight:750}
+  .voice-row .vact{font-size:14px;font-weight:750;color:var(--accent);display:flex;align-items:center;gap:1px;flex:none}
+
+  /* ===== 音色更换 / 筛选：复用配色 sheet 骨架，坐在 Dock 上方，
+     播放器与 Tab Bar 始终在浮层之上，暂停键不被遮 ===== */
+  .voice-wrap{z-index:36}
+  .filter-wrap{z-index:37}
+  .voice-sheet,.filter-sheet{max-height:calc(100% - var(--dockH) - 54px)}
+  .vhead{display:flex;align-items:center;gap:10px;padding:0 18px 10px;flex:none}
+  .vhead-meta{flex:1;min-width:0}
+  .vtitle{font-size:18px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vcurrent{font-size:13px;color:var(--sub);margin-top:3px;line-height:1.45}
+  .vcurrent b{color:var(--ink)}
+  .vcurrent .temp{color:var(--accent);font-weight:750}
+  .restore-btn{min-height:44px;padding:0 13px;border-radius:999px;background:var(--surface2);color:var(--accent);font-size:14px;font-weight:750;display:flex;align-items:center;gap:6px;flex:none}
+  .vtoolbar{display:flex;align-items:center;gap:10px;padding:2px 18px 10px;flex:none}
+  .vcount{flex:1;min-width:0;font-size:13.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .filter-btn{position:relative;min-height:44px;padding:0 16px;border-radius:999px;background:var(--surface2);color:var(--ink);font-size:14.5px;font-weight:750;display:flex;align-items:center;gap:7px;flex:none}
+  .filter-btn.has{background:var(--accent-soft);color:var(--accent)}
+  .filter-badge{min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:800;display:grid;place-items:center}
+  /* 已选条件 Tag：条件类型小图标 + 值 + ×，不写文字前缀；无 Tag 时整行不占位 */
+  .tag-row{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 12px;flex:none}
+  .ftag{display:flex;align-items:center;gap:7px;min-height:42px;padding:5px 9px 5px 6px;border-radius:999px;background:var(--accent-soft);color:var(--ink);font-size:14px;font-weight:650}
+  .ftag:active{opacity:.75}
+  .ftag .ftag-icon{width:28px;height:28px;border-radius:50%;background:var(--surface);color:var(--accent);display:grid;place-items:center;flex:none}
+  .ftag .ftag-x{color:var(--sub);display:grid;place-items:center;flex:none}
+  .vlist{overflow-y:auto;padding:2px 14px 18px;min-height:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .vlist::-webkit-scrollbar{display:none}
+  .voice-item{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:16px}
+  .voice-item.current{background:var(--accent-soft)}
+  .preview-btn{width:46px;height:46px;border-radius:50%;background:var(--surface2);color:var(--accent);display:grid;place-items:center;flex:none}
+  .preview-btn.playing{background:var(--accent);color:var(--on-accent)}
+  .voice-pick{flex:1;min-width:0;min-height:56px;text-align:left;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px}
+  .voice-pick:active{background:var(--surface2);transform:none}
+  .voice-pick .vp-meta{flex:1;min-width:0}
+  .vp-name{display:block;font-size:16.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vp-name span{font-size:13px;color:var(--sub);font-weight:500;margin-left:7px}
+  .vp-sub{display:block;font-size:13px;color:var(--sub);margin-top:3px;line-height:1.45}
+  .vp-seg{white-space:nowrap}
+  .vp-badge{flex:none;font-size:12px;font-weight:800;padding:5px 9px;border-radius:999px;background:var(--accent);color:var(--on-accent)}
+  .vp-badge.default{background:transparent;border:1px solid var(--line);color:var(--sub)}
+  .vempty{text-align:center;padding:42px 24px;color:var(--sub);line-height:1.7;font-size:15px}
+  .vempty .btn-ghost{display:inline-flex;flex:none;margin-top:16px;padding:0 22px;min-height:48px}
+  .vnote{text-align:center;font-size:12.5px;color:var(--faint);padding:14px 0 2px}
+  .fbody{overflow-y:auto;padding:0 18px 8px;min-height:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .fbody::-webkit-scrollbar{display:none}
+  .fgroup{padding:11px 0 5px}
+  .fgroup + .fgroup{border-top:1px solid var(--line)}
+  .fgroup-title{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:750;margin-bottom:9px}
+  .fgroup-title .fg-icon{width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+  .fgroup-title .fg-val{margin-left:auto;font-size:13px;color:var(--accent);font-weight:750}
+  .fchips{display:flex;flex-wrap:wrap;gap:9px}
+  .fchip{min-height:44px;padding:0 16px;border-radius:999px;background:var(--surface2);font-size:14.5px;font-weight:600;color:var(--ink)}
+  .fchip.on{background:var(--accent);color:var(--on-accent);font-weight:750}
+  .ffoot{display:flex;gap:12px;padding:14px 18px 20px;border-top:1px solid var(--line);flex:none}
+  .ffoot .reset{flex:1;min-height:52px;border-radius:16px;background:var(--surface2);font-weight:750;font-size:16px}
+  .ffoot .confirm{flex:2;min-height:52px;border-radius:16px;background:var(--accent);color:var(--on-accent);font-weight:750;font-size:16px}
+
+  .set-group{margin:18px 20px 0;background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  .set-row{display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:62px;flex-wrap:wrap}
+  .set-row + .set-row{border-top:1px solid var(--line)}
+  .set-row .smeta{flex:1;min-width:130px}
+  .set-row .sname{font-size:16px;font-weight:600}
+  .set-row .sdesc{font-size:13px;color:var(--sub);margin-top:2px;line-height:1.5}
+  .seg{display:flex;background:var(--surface2);border-radius:12px;padding:3px;flex:none}
+  .seg button{min-height:40px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+  .seg button.on{background:var(--surface);color:var(--accent);box-shadow:0 1px 5px rgba(0,0,0,.14)}
+  .set-row input[type=range]{flex:1;min-width:110px;height:44px;accent-color:var(--accent)}
+  .switch{width:56px;height:34px;border-radius:999px;background:var(--surface2);position:relative;flex:none;transition:background .2s;border:1px solid var(--line)}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.28);transition:left .2s}
+  .switch.on{background:var(--accent);border-color:transparent}
+  .switch.on::after{left:25px}
+  /* 设置：按真实可做项目分组，原生设置风格；配色只显示当前方案，点开与书内同一 sheet */
+  .set-title{font-size:13px;font-weight:750;color:var(--sub);letter-spacing:.06em;margin:22px 24px 0}
+  .set-title + .set-group{margin-top:8px}
+  .account-card{display:flex;align-items:center;gap:14px;padding:16px}
+  .account-avatar{width:54px;height:54px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-family:"Songti SC","Noto Serif SC",serif;font-size:22px;font-weight:700;flex:none}
+  .account-meta{flex:1;min-width:0}
+  .account-name{font-size:18px;font-weight:750;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .role-badge{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  .role-badge.member{background:var(--surface2);color:var(--sub)}
+  .account-user{font-size:13.5px;color:var(--sub);margin-top:3px}
+  .set-link{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;min-height:62px;text-align:left}
+  .set-link + .set-link,.set-row + .set-link,.set-link + .set-row{border-top:1px solid var(--line)}
+  .set-link:active{background:var(--surface2);transform:none}
+  .set-link .smeta{flex:1;min-width:0}
+  .set-link .sname{font-size:16px;font-weight:600}
+  .set-link .sdesc{font-size:13px;color:var(--sub);margin-top:2px;line-height:1.5}
+  .set-value{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:650;color:var(--sub);flex:none}
+  .set-value .tn-dot{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+  .set-link>svg,.set-row>svg{color:var(--faint);flex:none}
+  .set-icon{width:38px;height:38px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+  .status-dot{width:9px;height:9px;border-radius:50%;background:#2e9e62;flex:none}
+  .danger-text{color:#c0392b !important}
+  details.tech{border-top:1px solid var(--line)}
+  details.tech summary{display:flex;align-items:center;gap:12px;padding:13px 16px;min-height:56px;cursor:pointer;list-style:none;font-size:15.5px;font-weight:600}
+  details.tech summary::-webkit-details-marker{display:none}
+  details.tech summary .smeta{flex:1}
+  details.tech summary svg{color:var(--faint);transition:transform .2s ease}
+  details.tech[open ] summary svg{transform:rotate(90deg)}
+  .tech-body{padding:2px 16px 16px 66px;font-size:13.5px;color:var(--sub);line-height:1.9;word-break:break-all}
+  .tech-body b{color:var(--ink);font-weight:650}
+  /* 关于：Markdown 文章式排版 */
+  .md{padding:6px 24px 8px;font-size:16px;line-height:1.85}
+  .md h2{font-size:20px;margin:26px 0 8px;line-height:1.4}
+  .md h2:first-child{margin-top:10px}
+  .md p{margin:8px 0}
+  .md ul{margin:8px 0 8px 20px}
+  .md li{margin:5px 0}
+  .md blockquote{margin:14px 0;padding:12px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--sub);font-size:15px}
+  .md code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;background:var(--surface2);border-radius:6px;padding:1px 6px}
+  .md .src-line{margin-top:22px;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14.5px;color:var(--sub)}
+  .md .src-line b{color:var(--ink)}
+  /* 管理后台概览 */
+  .admin-summary{margin:16px 20px 0;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow)}
+  .admin-summary .as-title{font-size:16.5px;font-weight:750;display:flex;align-items:center;gap:9px}
+  .admin-summary p{font-size:13.5px;color:var(--sub);line-height:1.65;margin-top:6px}
+  .lock-preview{margin:12px 20px 0;background:#141c19;color:#e8f0ea;border-radius:18px;padding:16px 18px}
+  .lock-preview .lp-tag{font-size:11.5px;letter-spacing:.14em;color:#8fa89c;font-weight:700}
+  .lock-preview .lp-title{font-size:16.5px;font-weight:650;margin-top:6px;line-height:1.5}
+  .lock-preview .lp-sub{font-size:13px;color:#9db3a9;margin-top:3px}
+
+  /* ===== 根视图 Dock：播放器属于根视图，任何页面位置恒定 ===== */
+  .dock{position:absolute;left:0;right:0;bottom:0;z-index:40;transition:opacity .3s ease,transform .3s ease}
+  .dock .prog-line{position:absolute;left:0;right:0;top:0;height:2.5px;background:var(--line);z-index:3}
+  .dock .prog-line i{display:block;height:100%;background:var(--accent);transition:width .6s linear}
+  .mini{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;height:72px;width:100%}
+  .mini .cover.sm{width:36px;height:50px;padding:6px 5px;border-radius:6px}
+  .mini .cover.sm .ct{font-size:10.5px}
+  .mini-meta{display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left;min-height:52px;border-radius:14px;padding:2px 4px 2px 0}
+  .mini-meta:active{background:var(--surface2);transform:none}
+  .mini .mmeta{flex:1;min-width:0}
+  .mini .mtitle{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini .msub{font-size:12.5px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .eq{display:inline-flex;gap:2.5px;align-items:flex-end;height:11px;margin-right:6px;vertical-align:-1px}
+  .eq i{width:3px;border-radius:2px;background:var(--accent);height:4px}
+  .playing .eq i{animation:eq .9s ease-in-out infinite}
+  .playing .eq i:nth-child(2){animation-delay:.25s}
+  .playing .eq i:nth-child(3){animation-delay:.5s}
+  @keyframes eq{0%,100%{height:4px}50%{height:11px}}
+  .mini-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--ink)}
+  .mini-btn:active{background:var(--surface2)}
+  .mini-btn.main{background:var(--accent);color:var(--on-accent);box-shadow:0 5px 14px rgba(16,100,84,.35)}
+
+  .tabrow{display:flex;padding:6px 10px 12px;min-height:74px;align-items:center;transition:opacity .25s ease,transform .25s ease}
+  .tab{flex:1;min-height:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;font-weight:600;color:var(--faint)}
+  .tab.on{color:var(--accent)}
+  .tab:active{background:var(--surface2);transform:scale(.96)}
+  /* 底栏随作用域：首页三项（书架 / 继续 / 设置），书内五项（目录 / 人物 / 配色 / 排版 / 听书）。
+     详情、阅读器、人物页都算书内，书内不回首页；容器/高度/毛玻璃/安全区不变，播放器位置纹丝不动 */
+  .tabdock{position:absolute;left:0;right:0;bottom:0;height:var(--tabH);z-index:40;background:var(--glass);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-top:1px solid var(--line);transition:border-color .3s ease,background .3s ease}
+  .screen[data-form="expanded"] .tabdock{border-top-color:transparent}
+  /* 沉浸态：工具内容与 Tab Bar 材质一起淡掉，槽位高度保留，只剩页码，不留空盒子 */
+  .screen.chrome-hidden .tabdock{background:transparent;border-top-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .tabdock .tabrow{height:100%}
+  /* 进出书（作用域切换）只 morph 内容：旧内容上移淡出、新内容上移淡入，容器本身不动；书内换页不 morph */
+  .tabdock.swap>.tabrow{animation:dockIn .32s cubic-bezier(.32,.72,.24,1)}
+  .screen.chrome-hidden .tabdock.swap>.book-tools{animation:none}
+  .dock-ghost{position:absolute;inset:0;pointer-events:none;animation:dockOut .32s cubic-bezier(.32,.72,.24,1) forwards}
+  .dock-ghost .tabrow{height:100%}
+  @keyframes dockIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes dockOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-10px)}}
+
+  /* ===== 播放器形态状态机：一个元素 morph 四种形态 ===== */
+  .player{
+    position:absolute;z-index:39;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+    background:var(--glass);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
+    border:none;--icon-shift:0px;
+    transition:left .48s cubic-bezier(.34,1.18,.38,1),top .48s cubic-bezier(.34,1.18,.38,1),
+      width .48s cubic-bezier(.34,1.18,.38,1),height .48s cubic-bezier(.34,1.18,.38,1),
+      border-radius .48s cubic-bezier(.34,1.18,.38,1),opacity .34s ease,
+      transform .48s cubic-bezier(.34,1.18,.38,1),box-shadow .48s ease,visibility 0s;
+    will-change:left,top,width,height,border-radius,transform;
+  }
+  .player.dragging,.player.gliding{transition:box-shadow .2s ease,transform .18s ease}
+  .dock-preview{position:absolute;left:10px;right:10px;bottom:calc(var(--tabH) + 8px);height:64px;border-radius:22px;border:2px dashed var(--accent);background:var(--accent-soft);opacity:0;transform:scale(.98);pointer-events:none;z-index:38;transition:opacity .2s ease,transform .2s ease,background .2s ease}
+  .dock-preview.show{opacity:.55;transform:none}
+  .dock-preview.armed{opacity:.9;background:var(--accent-soft);transform:scale(1.015)}
+  .player .prog-line{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line);z-index:3;transition:opacity .25s ease}
+  .player .prog-line i{display:block;height:100%;background:var(--accent);transition:width .6s linear}
+  /* 隐藏态：沉在 Tab 之后，直角 */
+  .player.state-hidden{left:0;top:calc(100% - var(--tabH) - 72px);width:100%;height:72px;border-radius:0;opacity:0;visibility:hidden;transform:translateY(74px);pointer-events:none;box-shadow:none;transition:left .48s cubic-bezier(.34,1.18,.38,1),top .48s cubic-bezier(.34,1.18,.38,1),width .48s cubic-bezier(.34,1.18,.38,1),height .48s cubic-bezier(.34,1.18,.38,1),border-radius .48s cubic-bezier(.34,1.18,.38,1),opacity .34s ease,transform .48s cubic-bezier(.34,1.18,.38,1),box-shadow .48s ease,visibility 0s .48s}
+  /* 展开态：与 Tab 融合，顶部圆角长成 */
+  .player.state-expanded{left:0;top:calc(100% - var(--tabH) - 72px);width:100%;height:72px;border-radius:26px 26px 0 0;opacity:1;transform:none;box-shadow:inset 0 0 0 1px var(--line),0 -10px 28px rgba(10,35,28,.10)}
+  /* 半球态：就是一个 56px 圆按钮半嵌在屏幕边缘，露出约 32px，其余被屏幕边缘裁掉 */
+  .player.state-collapsed{left:calc(100% - 32px);top:calc(100% - var(--tabH) - 68px);width:56px;height:56px;border-radius:50%;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1;transform:none;z-index:41;box-shadow:0 8px 22px rgba(10,35,28,.30);cursor:grab}
+  .player.state-collapsed.side-left{left:-24px}
+  /* 浮动球态：同一个圆按钮完整露出，可停任意位置；靠边自动吸附成半球 */
+  .player.state-ball{width:56px;height:56px;border-radius:50%;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1;transform:none;z-index:41;box-shadow:0 10px 24px rgba(10,35,28,.30);cursor:grab}
+  .player.state-ball:active,.player.state-collapsed:active{cursor:grabbing}
+  /* 停止下沉：圆角变回直角，沉回 Tab 里 */
+  .player.sinking{border-radius:0;opacity:0;transform:translateY(76px);pointer-events:none}
+  .player.state-collapsed.sinking,.player.state-ball.sinking{border-radius:50%;transform:translateY(56px) scale(.55)}
+  .morph-expanded{position:absolute;top:0;right:0;width:100cqw;height:72px;transition:opacity .28s ease}
+  .screen{container-type:inline-size}
+  .player.state-collapsed .morph-expanded,.player.state-ball .morph-expanded{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .16s ease,visibility 0s .2s}
+  .player.state-hidden .morph-expanded{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s ease .24s,visibility 0s .5s}
+  .player.state-collapsed .prog-line,.player.state-ball .prog-line{opacity:0}
+  .player.state-hidden .morph-expanded,.player.state-hidden .morph-compact{display:none}
+  .morph-compact{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s .25s;pointer-events:none}
+  .player.state-collapsed .morph-compact,.player.state-ball .morph-compact{opacity:1;visibility:visible;transition:opacity .2s ease .28s,visibility 0s .28s}
+  /* 半球/浮动球里只有一个按钮：深色圆 + 同心细进度环 + 白图标，没有第二层 */
+  .compact-btn{position:absolute;left:0;top:0;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#fff;pointer-events:auto}
+  .compact-btn:active{transform:scale(.96);filter:brightness(1.1)}
+  .compact-icon{display:grid;place-items:center;transform:translateX(var(--icon-shift,0px));transition:transform .35s cubic-bezier(.34,1.18,.38,1);filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
+  .player.dragging .compact-icon,.player.gliding .compact-icon{transition:none}
+  .ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+  .ring circle{fill:none;stroke-width:2.5}
+  .ring .ring-bg{stroke:rgba(255,255,255,.32)}
+  .ring .ring-fg{stroke:#8fe3c8;stroke-linecap:round;transition:stroke-dashoffset .6s linear}
+  .hint-bubble{position:absolute;z-index:46;max-width:216px;background:#10231e;color:#f2f8f4;border:1px solid rgba(255,255,255,.16);font-size:13px;font-weight:600;line-height:1.5;padding:8px 12px;border-radius:14px;opacity:0;visibility:hidden;transform:translateY(6px);pointer-events:none;transition:transform .25s ease,opacity .01s .25s,visibility 0s .25s;box-shadow:0 10px 26px rgba(10,35,28,.3)}
+  .hint-bubble.show{opacity:1;visibility:visible;transform:none;transition:transform .25s ease}
+  .collapse-btn{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--accent-soft);border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+  .collapse-btn:active{background:var(--surface2)}
+  .collapse-btn.guide-pulse{animation:guidePulse 1.1s ease-in-out 3}
+  @keyframes guidePulse{0%,100%{box-shadow:0 0 0 0 rgba(16,100,84,0)}50%{box-shadow:0 0 0 5px rgba(16,100,84,.28)}}
+
+  .sheet-wrap{position:absolute;inset:0;z-index:55;pointer-events:none}
+  .sheet-mask{position:absolute;inset:0;background:rgba(8,18,15,.42);opacity:0;transition:opacity .32s ease}
+  .sheet{position:absolute;left:0;right:0;bottom:0;top:44px;background:var(--bg);border-radius:30px 30px 0 0;transform:translateY(103%);visibility:hidden;transition:transform .36s cubic-bezier(.32,.72,.24,1),visibility 0s .36s;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -18px 50px rgba(0,0,0,.3)}
+  .sheet-wrap.open{pointer-events:auto}
+  .sheet-wrap.open .sheet-mask{opacity:1}
+  .sheet-wrap.open .sheet{transform:none;visibility:visible;transition:transform .36s cubic-bezier(.32,.72,.24,1)}
+  .sheet.dragging{transition:none}
+  .sheet-handle{min-height:48px;display:grid;place-items:center;cursor:grab;touch-action:none;flex:none;width:100%}
+  .sheet-handle i{width:44px;height:5px;border-radius:99px;background:var(--faint);opacity:.55;display:block}
+  .sheet-body{flex:1;overflow-y:auto;padding:2px 28px 32px;scrollbar-width:none;text-align:center}
+  .sheet-body::-webkit-scrollbar{display:none}
+  .sheet .cover{margin:8px auto 0}
+  /* 展开播放器大封面可点：回到当前播放这本书的阅读位置 */
+  .sheet-cover-btn{display:block;margin:8px auto 0;border-radius:14px;padding:0}
+  .sheet-cover-btn .cover{margin:0}
+  .sheet-cover-btn:active{transform:scale(.97)}
+  .sheet-cover-hint{margin-top:10px;font-size:13px;color:var(--faint)}
+  .mini-cover-btn{flex:none;border-radius:8px;padding:2px}
+  .mini-cover-btn:active{transform:scale(.95)}
+  .mini-title-btn{flex:1;min-width:0;text-align:left;min-height:52px;border-radius:14px;padding:2px 4px}
+  .mini-title-btn:active{background:var(--surface2);transform:none}
+  .sheet-title{font-size:23px;font-weight:750;margin-top:24px}
+  .sheet-ch{color:var(--sub);font-size:15px;margin-top:5px}
+  .sheet-sent{margin:14px auto 0;max-width:300px;font-family:"Songti SC","Noto Serif SC",serif;font-size:16.5px;line-height:1.8;color:var(--sub);min-height:3.6em}
+  .sheet-prog{margin-top:16px}
+  .sheet-prog input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
+  .sheet-prog .prow{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-top:-4px}
+  .sheet-ctl{display:flex;align-items:center;justify-content:center;gap:26px;margin-top:12px}
+  .sheet-ctl .side{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+  .sheet-ctl .side:active{background:var(--surface2)}
+  .sheet-ctl .big{width:78px;height:78px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:0 12px 26px rgba(16,100,84,.4)}
+  .sheet-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:26px}
+  .chip{min-height:48px;padding:0 17px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:14.5px;font-weight:650;display:flex;align-items:center;gap:7px;color:var(--ink)}
+  .chip:active{background:var(--surface2)}
+  .chip b{color:var(--accent);font-variant-numeric:tabular-nums}
+  .chip.danger{color:#c0392b}
+  .sheet-note{margin-top:20px;font-size:13px;color:var(--faint);line-height:1.7}
+
+  .toast{position:absolute;left:50%;bottom:calc(var(--dockH) + 26px);transform:translate(-50%,14px);z-index:80;background:rgba(18,32,28,.93);color:#eef5f0;font-size:14px;font-weight:600;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .panel{min-width:0}
+  .panel h1{font-size:30px;line-height:1.35}
+  .panel .sub{color:var(--page-sub);font-size:16px;line-height:1.75;margin-top:12px}
+  .panel .sub b{color:var(--accent-deep)}
+  .scheme-card{margin-top:18px;background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:20px 22px;cursor:pointer;transition:border-color .2s,box-shadow .2s;text-align:left;width:100%;display:block}
+  .scheme-card:hover{border-color:#a9bcae}
+  .scheme-card.on{border-color:var(--accent);box-shadow:0 10px 28px -12px rgba(16,80,64,.35);background:#fbfcfa}
+  .scheme-card:active{transform:none}
+  .sc-head{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+  .sc-badge{font-size:12.5px;font-weight:800;letter-spacing:.06em;background:var(--accent);color:#fff;padding:4px 10px;border-radius:999px}
+  .scheme-card:not(.on) .sc-badge{background:#b9c8bd}
+  .sc-name{font-size:19px;font-weight:750}
+  .sc-tag{font-size:13px;color:var(--accent);font-weight:700}
+  .sc-pos{margin-top:9px;font-size:15px;line-height:1.7;color:#33473f}
+  .sc-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:13px}
+  .sc-cols h4{font-size:13px;letter-spacing:.08em;margin-bottom:7px}
+  .sc-cols .pros h4{color:var(--accent)}
+  .sc-cols .cons h4{color:#b06a2c}
+  .sc-cols li{font-size:14px;line-height:1.65;color:#41544c;margin-left:17px;margin-bottom:4px}
+  .principles{margin-top:30px}
+  .principles h2,.reco h2{font-size:20px;margin-bottom:14px}
+  .principles ul{list-style:none}
+  .principles li{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.7;color:#33473f}
+  .principles li b{color:var(--accent-deep)}
+  .principles .pnum{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;margin-top:2px}
+  .reco{margin-top:30px;background:#173a31;color:#e6f0ea;border-radius:var(--radius);padding:24px 26px}
+  .reco h2{color:#fff}
+  .reco p{font-size:15.5px;line-height:1.85;margin-bottom:10px}
+  .reco p:last-child{margin-bottom:0}
+  .reco b{color:#8fd8bf}
+  .try{margin-top:22px;font-size:14.5px;color:var(--page-sub);line-height:1.8;background:rgba(255,255,255,.5);border:1px dashed #b6c4b9;border-radius:var(--radius);padding:16px 20px}
+  .try b{color:var(--accent-deep)}
+  .flow{display:flex;align-items:stretch;gap:0;margin-top:20px;flex-wrap:wrap}
+  .flow .node{flex:1;min-width:104px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;text-align:center}
+  .flow .node b{display:block;font-size:15.5px;color:var(--accent-deep)}
+  .flow .node span{display:block;font-size:12.5px;color:var(--page-sub);margin-top:4px;line-height:1.55}
+  .flow .arr{align-self:center;padding:0 5px;color:var(--accent);font-weight:800}
+  .state-list{margin-top:8px}
+  .state-list li{display:flex;gap:12px;padding:13px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.75;color:#33473f;list-style:none}
+  .state-list li b{color:var(--accent-deep)}
+  .state-list .pnum{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;margin-top:2px}
+  .foot{margin-top:26px;font-size:13px;color:#82948a;line-height:1.7}
+
+  @media (max-width:960px){
+    .wrap{grid-template-columns:1fr;gap:36px;padding:24px 16px 48px}
+    .stage{position:static}
+    .phone{height:min(820px,calc(100dvh - 180px))}
+    .panel h1{font-size:25px}
+    .sc-cols{grid-template-columns:1fr}
+  }
+  @media (max-width:640px){
+    .wrap{padding:12px 8px 40px;gap:28px}
+    .stage{gap:10px}
+    .state-chips span{padding:5px 10px;font-size:12.5px}
+    .phone{width:calc(100vw - 16px);height:calc(100dvh - var(--bottom-padding,0px) - 118px);min-height:480px;padding:0;border-radius:30px;background:transparent;box-shadow:0 18px 44px -18px rgba(14,44,36,.45)}
+    .phone::before,.phone::after{display:none}
+    .screen{border-radius:30px;border:1px solid var(--line)}
+    .stage-hint{display:none}
+    .demo-btn{min-height:44px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001s !important;transition-duration:.001s !important}
+    .crow .csub span{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+    <symbol id="i-continue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 1 9-9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M16.5 15.2c2.4.3 4.2 1.8 4.9 4.3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.04 1.04 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.9v12.2c0 .75.82 1.22 1.47.84l8.4-6.1a1.02 1.02 0 0 0 0-1.68l-8.4-6.1A1.02 1.02 0 0 0 5 5.9Z"/><rect x="16.6" y="5" width="2.8" height="14" rx="1.2"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5.9v12.2c0 .75-.82 1.22-1.47.84l-8.4-6.1a1.02 1.02 0 0 1 0-1.68l8.4-6.1A1.02 1.02 0 0 1 19 5.9Z"/><rect x="4.6" y="5" width="2.8" height="14" rx="1.2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-chev-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-4 3.5h-2.2a2.3 2.3 0 0 0-1.7 3.8c.5.7.1 1.7-.9 1.7H12Z"/><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-progress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17.5 9 11l3.5 3L20 6.5"/><path d="M15 6.5h5v5"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></symbol>
+    <symbol id="i-head" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="7" rx="2"/><rect x="16.5" y="14" width="4.5" height="7" rx="2"/><path d="M19.5 21h-4"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12V21l-6-4.2L6 21Z"/></symbol>
+    <symbol id="i-bookmark-f" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.5h12V21l-6-4.2L6 21Z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+    <symbol id="i-chevrons-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 5 7 7-7 7M13 5l7 7-7 7"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8.5 7v10M13 4.5v15M17.5 7.5v9M21 10.5v3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.2V19l-3.6-2v-4.8L4 5Z"/></symbol>
+    <symbol id="i-lang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/><path d="M12 3.4c2.6 2.5 3.9 5.4 3.9 8.6s-1.3 6.1-3.9 8.6c-2.6-2.5-3.9-5.4-3.9-8.6s1.3-6.1 3.9-8.6Z"/></symbol>
+    <symbol id="i-provider" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V5.2A2.2 2.2 0 0 1 7.7 3h6.6a2.2 2.2 0 0 1 2.2 2.2V21"/><path d="M3 21h18"/><path d="M9.8 21v-3.4h2.4V21"/><circle cx="8.8" cy="7" r="1.05" fill="currentColor" stroke="none"/><circle cx="13.2" cy="7" r="1.05" fill="currentColor" stroke="none"/><circle cx="8.8" cy="10.8" r="1.05" fill="currentColor" stroke="none"/><circle cx="13.2" cy="10.8" r="1.05" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-gender" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.2 8.8 4.8L12 12.8 3.2 8 12 3.2Z"/><path d="m3.2 12.6 8.8 4.8 8.8-4.8"/><path d="m3.2 17 8.8 4.8 8.8-4.8"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5a8 8 0 1 1-.6 5.5"/><path d="M4 4v5.5h5.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 5.6v5.2c0 4.6 3 8 7 9.7 4-1.7 7-5.1 7-9.7V5.6L12 3Z"/><path d="m9 11.6 2.2 2.2L15.4 9.6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1.15" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13A1.5 1.5 0 0 1 18.5 20H14"/><path d="M10.5 16.5 15 12l-4.5-4.5M15 12H4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="16" height="6.5" rx="2"/><circle cx="7.6" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="7.6" cy="16.7" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M12 7.5v6M9.4 11l2.6 2.6L14.6 11"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4.5M7.5 8.8 12 4.3l4.5 4.5"/><path d="M4.5 16.5v2A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-2"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="m8.8 12.4 2.1 2.1 4.3-4.6"/></symbol>
+    <symbol id="i-audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7L19 8v12.5H7Z"/><path d="M13.5 3.5V8.5H19M10 13h5M10 16.5h5"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="scheme-seg" id="roleSeg" aria-label="原型演示角色（手机外切换，App 内无此开关）">
+      <button data-act="role" data-v="admin" class="on" aria-pressed="true">演示角色 · 管理员</button>
+      <button data-act="role" data-v="member" aria-pressed="false">成员</button>
+    </div>
+    <div class="state-chips" id="stateChips" aria-label="播放器当前形态">
+      <span data-form-chip="hidden" class="on">隐藏</span>
+      <span data-form-chip="expanded">展开融合</span>
+      <span data-form-chip="collapsed">半球</span>
+      <span data-form-chip="ball">浮动球</span>
+    </div>
+
+    <div class="phone">
+      <div class="screen" id="screen" data-theme="sepia" data-form="hidden">
+        <div class="island"></div>
+        <div class="statusbar">
+          <span>21:47</span>
+          <span class="sicons">
+            <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1" opacity=".35"/></svg>
+            <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".7" y=".7" width="20" height="10.6" rx="3.2" stroke="currentColor" opacity=".4"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.8" fill="currentColor"/><path d="M23.2 4v4a2.2 2.2 0 0 0 0-4Z" fill="currentColor" opacity=".5"/></svg>
+          </span>
+        </div>
+
+        <section class="view active" id="view-shelf" aria-label="书架">
+          <div class="view-pad">
+            <h1>书架</h1>
+            <p class="lede">晚上好，无为 · 共 5 本书</p>
+          </div>
+          <label class="search">
+            <svg width="19" height="19"><use href="#i-search"/></svg>
+            <input id="searchInput" type="search" placeholder="搜索书名或作者" autocomplete="off">
+          </label>
+          <div class="featured" id="featured"></div>
+          <div class="sec-title">全部书籍 <span>点书阅读 · 耳机听书 · › 详情</span></div>
+          <div id="bookList"></div>
+          <div style="height:10px"></div>
+        </section>
+
+        <section class="view" id="view-detail" aria-label="书籍详情"></section>
+
+        <section class="view reader" id="view-reader" aria-label="阅读器">
+          <div class="reader-scroll" id="readerScroll" tabindex="0" role="document" aria-label="正文，可上下滚动；点左右翻页，点中央显示或隐藏工具栏"></div>
+          <div class="page-ind" id="pageInd"></div>
+          <div class="reader-top" id="readerTop"></div>
+        </section>
+
+        <!-- 人物是书内子页：由 renderPeople 按 peopleBook 渲染，标题带书名，返回回到进入处 -->
+        <section class="view" id="view-people" aria-label="本书人物"></section>
+
+        <section class="view" id="view-settings" aria-label="设置">
+          <div class="view-pad">
+            <h1>设置</h1>
+            <p class="lede">账号、外观、阅读与听书，都在这一处调</p>
+          </div>
+          <div id="settingsBody"></div>
+          <div style="height:14px"></div>
+        </section>
+
+        <!-- 关于：Markdown 文章页，内容为仓库真实信息 -->
+        <section class="view" id="view-about" aria-label="关于私有书架">
+          <div class="back-row"><button class="back-btn" data-act="tab" data-v="settings"><svg width="20" height="20"><use href="#i-chev-l"/></svg>设置</button></div>
+          <div class="view-pad">
+            <h1>关于私有书架</h1>
+            <p class="lede">private-bookshelf · 私有化部署的私人书架</p>
+          </div>
+          <div class="md">
+            <h2>这是什么</h2>
+            <p>私有书架是一个<strong>私有化部署</strong>的书架：书籍、账号、阅读进度、人物分析和语音用量，都放在<strong>自己的服务器</strong>上，由自己掌控。它为家人和私人账号而做，打开就能读、能听。</p>
+            <blockquote>书在自己的服务器上，账号是自己人的，听书的用量算得清清楚楚。</blockquote>
+            <h2>定位与边界</h2>
+            <ul>
+              <li>只放<strong>自有或已授权</strong>的书籍，供家人与私人账号阅读。</li>
+              <li>没有公开书城，也没有书源；不做第三方阅读器的配置导入。</li>
+              <li>TTS 供应商的凭据只存在服务端，<strong>客户端不保存任何凭据</strong>。</li>
+            </ul>
+            <h2>能做什么</h2>
+            <ul>
+              <li><strong>在线阅读</strong>：浏览器里直接读，进度跟着账号走。</li>
+              <li><strong>人物分析</strong>：梳理一本书的人物关系，并为每个角色分配音色。</li>
+              <li><strong>多角色听书</strong>：不同角色用不同音色朗读；前端可以临时为某个角色更换音色，走即时合成通道，不改后端默认。</li>
+              <li><strong>管理后台</strong>（仅管理员）：管理书库与成员、访问策略、TTS 供应商与用量、任务和审计记录。</li>
+            </ul>
+            <h2>技术构成</h2>
+            <ul>
+              <li>首发形态是 <strong>Web / PWA</strong>：可添加到主屏幕，像原生 App 一样全屏打开。</li>
+              <li>后端为 <strong>Node / TypeScript</strong>，数据存放在 <strong>SQLite</strong>（<code>node:sqlite</code>）。</li>
+              <li>人物分析由规则分析器 <code>rules-1</code> 完成。</li>
+            </ul>
+            <h2>开源与许可证</h2>
+            <p>本项目以 <strong>AGPL-3.0-only</strong> 开源。客户端 fork 自 <strong>hehetoshang/readest-reader</strong>（AGPL-3.0-only），并 vendored 了以下组件：</p>
+            <ul>
+              <li><code>foliate-js</code> — MIT</li>
+              <li><code>simplecc-wasm</code> — MIT</li>
+              <li><code>js-mdict</code> — AGPL-3.0-only</li>
+            </ul>
+            <p>主要使用的库包括 Next.js / React、Tailwind / daisyUI、Lucide 与 Headless UI。</p>
+            <div class="src-line"><b>源码</b> · private-bookshelf（GitHub）</div>
+          </div>
+          <div style="height:14px"></div>
+        </section>
+
+        <!-- 管理后台概览：仅管理员可见（设置入口按角色渲染） -->
+        <section class="view" id="view-admin" aria-label="管理后台">
+          <div class="back-row"><button class="back-btn" data-act="tab" data-v="settings"><svg width="20" height="20"><use href="#i-chev-l"/></svg>设置</button></div>
+          <div class="view-pad">
+            <h1>管理后台</h1>
+            <p class="lede">书库、任务、成员与服务配置</p>
+          </div>
+          <div id="adminBody"></div>
+          <div style="height:14px"></div>
+        </section>
+
+        <!-- 目录/排版面板属于书内作用域：详情、阅读器、人物共用同一面板，坐在 Dock 上方 -->
+        <div class="reader-panel" id="readerPanel"></div>
+
+        <div class="theme-wrap" id="themeWrap" aria-hidden="true">
+          <div class="theme-mask" data-act="close-color"></div>
+          <div class="theme-sheet" id="themeSheet" role="dialog" aria-label="选择配色">
+            <button class="theme-handle" id="themeHandle" aria-label="下拉关闭配色选择"><i></i></button>
+            <div class="theme-head" id="themeHead"></div>
+            <div class="theme-grid" id="themeGrid"></div>
+          </div>
+        </div>
+
+        <div class="theme-wrap voice-wrap" id="voiceWrap" aria-hidden="true">
+          <div class="theme-mask" data-act="voice-close"></div>
+          <div class="theme-sheet voice-sheet" id="voiceSheet" role="dialog" aria-label="更换音色">
+            <button class="theme-handle" id="voiceHandle" aria-label="下拉关闭音色选择"><i></i></button>
+            <div id="voiceSheetBody" style="display:contents"></div>
+          </div>
+        </div>
+
+        <div class="theme-wrap filter-wrap" id="filterWrap" aria-hidden="true">
+          <div class="theme-mask" data-act="filter-close"></div>
+          <div class="theme-sheet filter-sheet" id="filterSheet" role="dialog" aria-label="筛选音色">
+            <button class="theme-handle" id="filterHandle" aria-label="下拉关闭筛选，不应用未确认的修改"><i></i></button>
+            <div id="filterSheetBody" style="display:contents"></div>
+          </div>
+        </div>
+
+        <div class="dock-preview" id="dockPreview" aria-hidden="true"></div>
+        <div class="player state-hidden" id="player" role="group" aria-label="播放器">
+          <div class="prog-line"><i data-prog style="width:38.4%"></i></div>
+          <div class="morph-expanded" id="morphExpanded"></div>
+          <div class="morph-compact" id="morphCompact"></div>
+        </div>
+        <div class="hint-bubble" id="hintBubble" role="status"></div>
+        <div class="tabdock" id="tabDock"></div>
+
+        <div class="sheet-wrap" id="sheetWrap" aria-hidden="true">
+          <div class="sheet-mask" data-act="close-sheet"></div>
+          <div class="sheet" id="sheet" role="dialog" aria-label="播放器">
+            <button class="sheet-handle" id="sheetHandle" aria-label="收起播放器"><i></i></button>
+            <div class="sheet-body" id="sheetBody"></div>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" role="status"></div>
+      </div>
+    </div>
+
+    <p class="stage-hint">先点书架里的<b>播放</b>，看它从底部升起；<br>点右侧 <b>»</b> 图标收成右边缘小半球，<b>点按</b>只暂停，<b>拖到底部</b>回到播放器；拖出来是浮动球，靠边自动变半球。</p>
+    <button class="demo-btn" data-act="demo">▶ 动效演示 · 自动走一遍</button>
+  </div>
+
+  <div class="panel">
+    <h1>方案 A 优化：融合 Dock，<br>但按需显示、形态可变</h1>
+    <p class="sub">播放器仍属于<b>根视图</b>、与底部 Tab 融合，但不再常驻占位：<b>没播放时完全隐藏</b>，播放时从底部升起融合；嫌占地方可以<b>向右收拢成右边缘一个小半球</b>，拖出来就是<b>浮动球</b>——拖到中间是完整圆球，靠到左右边缘自动吸附成半球；停止时下沉消失、圆角变回直角。所有形态变化都是连续 morph，不是瞬间切换。信息架构上，<b>底栏随作用域：首页三项，书内五项，书内不回首页</b>——书架/设置是书架 / 继续 / 设置，一旦进入一本书（详情、阅读器、人物页都算书内），同一条底栏就换成目录 / 人物 / 配色 / 排版 / 听书并全程保持，人物页高亮「人物」；只有明确退出这本书才恢复首页三项。懒得自己拖，点手机下方「动效演示」自动走一遍。</p>
+
+    <div class="flow" aria-label="状态机">
+      <div class="node"><b>隐藏</b><span>只有 Tab Bar<br>内容高度完整</span></div><div class="arr">→</div>
+      <div class="node"><b>展开融合</b><span>升起 + 圆角长成<br>与 Tab 一体</span></div><div class="arr">→</div>
+      <div class="node"><b>半球</b><span>一个按钮半嵌边缘<br>只露出约 32px</span></div><div class="arr">→</div>
+      <div class="node"><b>浮动球</b><span>中间是圆球<br>靠边自动变半球</span></div>
+    </div>
+    <p class="sub" style="margin-top:12px;font-size:14px">停止在展开态完成：点书名展开播放器点「停止」，下沉消失回到隐藏（半球 / 浮动球先拖到底部展开回来）；暂停不会消失——暂停和停止是两回事。</p>
+
+    <ul class="state-list">
+      <li><span class="pnum">1</span><span><b>隐藏 → 展开：升起并长出圆角。</b>点任意「听书 / 播放」，播放器从 Tab 后面升起，顶部圆角从直角逐步长成 26px，约 480ms 带轻微弹性；Tab 被顶起融合，内容区平滑让位不跳动。书架、阅读器、人物、设置里升起的位置完全一致。</span></li>
+      <li><span class="pnum">2</span><span><b>展开 → 半球：左边往右边收拢。</b>点右侧明显的 » 图标按钮（44px，无文字；或在播放条上向右滑），播放器向右收拢，最终只剩右边缘一个小半球：一个 56px 圆形按钮半嵌在屏幕边缘、只露出约 32px，里面只有播放 / 暂停图标和一圈同心细进度环，没有把手、没有第二层圆。进度条不在顶部，而是播放器与下方栏之间的分隔线本身——已播放部分是主题色，未播放部分是分隔线灰。书内没有第二条栏、也没有重复的章节状态行：<b>底栏随作用域</b>——从书架点进书籍详情，同一条 Tab Bar 本身的内容就 morph 成书内五项（目录 / 人物 / 配色 / 排版 / 听书），进阅读器、进人物页都保持这五项，人物页高亮「人物」，书内绝不切回书架 / 继续 / 设置；同一容器、同一高度、同一毛玻璃，没有再盖一层带背景边框的胶囊盒子，播放器 Dock 位置不变，进度分隔线就是播放器与这条底栏之间的线。五项在详情、阅读器、人物页都能原地用：目录打开目录面板（顶部是这本书的进度、章节紧随其下，点章节才进阅读器），配色开配色 sheet，排版开排版面板，听书开始/暂停，人物进当前这本书的人物页、返回回到来源页（详情或阅读器原章节）；只有详情返回书架、阅读器返回书架层级这类明确退出，才恢复首页三项。章节名、书签、返回只在阅读器顶栏出现一次，进度百分比与剩余时间合并在播放器副标题一行，「进度」不再占一个工具位。点正文中央，顶栏与底栏的书内五项一起显隐（沉浸态材质淡掉、只留页码），显形时仍是书内五项，播放器位置纹丝不动。其中「配色」不再点一下换一种：点击后从底部升起选择框（坐在 Dock 上方、不遮播放器），十种样式以真实小样卡片网格呈现、选中带描边对勾、网格可滚动方便以后继续加；点选立即联动正文、顶栏、Tab Bar 与 Dock 且框保持打开方便对比，再点配色、点遮罩或下滑把手关闭，配色按钮上的小圆点标着当前色。</span></li>
+      <li><span class="pnum">3</span><span><b>浮动球：中间是圆球，靠边是半球。</b>把半球拖出来，离开边缘就完整露出成 56px 圆球，跟手移动、松手带一点惯性，停在任意位置；拖到靠近左 / 右边缘松手，自动吸附到边缘并半嵌成半球（左右都支持，朝向随边缘镜像）。半球和浮动球都是同一个按钮：<b>点按只做播放 / 暂停，绝不展开</b>；展开回 Dock 的唯一方式是<b>把半球 / 浮动球拖到底部松手</b>——接近底部时 Dock 区域会高亮预告，松手就拉长融合成 Dock。没有恢复键、没有展开角标、没有文字。</span></li>
+      <li><span class="pnum">4</span><span><b>停止 → 隐藏：下沉并变回直角。</b>展开播放器点「停止」，整条下沉、圆角逐步消失，像沉回 Tab Bar 里；半球 / 浮动球态先拖到底部展开回来再停止。进度保留，再点播放重新升起，可以反复体验。</span></li>
+      <li><span class="pnum">5</span><span><b>操作不用猜，也没有多余元素。</b>展开态收起是醒目的 » 图标按钮；半球 / 浮动球点按立即暂停 / 播放（不展开、不用等判定），拖到底部才展开回 Dock，首次出现时有一句小提示，之后不再出现。按压只是轻微缩小和提亮，按钮不会下沉、不会被 Tab Bar 裁切。播放器在场时，书架精选卡自己的播放键退为次级样式，不会同屏出现两个醒目的暂停键。展开态进度在分隔线上，半球 / 浮动球进度是与按钮同心的细环，深色 / sepia 下颜色跟随不晃眼。</span></li>
+      <li><span class="pnum">6</span><span><b>音色更换：默认全部，只留一个「筛选」。</b>人物卡下方整行是音色按钮，写清当前音色与来源——后端默认，或临时更换 · 即时合成；待分配的也能点。点开是坐在 Dock 上方的底部 sheet（不遮播放器与 Tab Bar，播放中也能换），列表默认显示全部音色，顶部只有一个带数量角标的「筛选」按钮，不再常驻四个下拉框。点筛选升起第二层浮层，语言 / 供应商 / 性别 / 类型四组条件以「图标 + 条件名」分组单选，底部「重置 / 确定 · N 个音色」，确定才应用，点遮罩或下滑把手则丢弃未确认的草稿。应用后列表上方出现已选 Tag：<b>条件类型小图标 + 值 + ×</b>（地球 = 语言、建筑 = 供应商、人像 = 性别、图层 = 类型），不写「供应商：」这类文字前缀，点 × 单独移除并即时刷新；无 Tag 时不占一行。点选音色即成为该角色的临时更换并关闭 sheet，人物卡同步标明「临时更换 · 即时合成」，sheet 里可一键恢复后端默认；试听只是原型模拟状态。入口只在书内：详情页「人物 · 关系与配音 · 已配音 4/5」整行、书内底栏「人物」（详情/阅读器/人物页都在），打开的都是带书名的《书名》人物页，底栏保持书内五项并高亮「人物」，返回分别回到详情与阅读器原位置；展开播放器里的「音色」打开当前播放这本书的人物页，同样保持书内五项，不再点一下轮换、也不跳无上下文的人物页。其他书人物分析未生成时，详情入口与人物页都明确显示该书名与「人物分析待生成」，底栏仍是书内五项并高亮人物，不会串到另一本书、也不回首页底栏。</span></li>
+      <li><span class="pnum">7</span><span><b>点封面回原文，配色全 App 一套，设置按真实项目。</b>展开播放器的大封面（和播放条小封面）可点：关闭展开层、进入当前播放这本书的阅读器并定位当前章节当前句，播放不中断、Dock 位置不变、底栏为书内五项；点书名才是展开播放器。配色只有一个状态、一套十种方案：设置里的「配色」与书内底栏「配色」打开同一个底部 sheet，任一处改动，书架 / 详情 / 阅读器 / 人物 / 设置 / 播放器同步变色，另一处打开时选中项一致，设置里不再有独立的三选一外观。设置按仓库真实可做的项目分组：账号卡（角色徽标）、外观、阅读（字号与书内排版同一状态、听书高亮）、听书（锁屏标题、音色试听——仅试听不改朗读音色、会消耗用量，复用筛选按钮与图标 Tag）、书架服务（连接与诊断、技术信息折叠、添加到主屏幕）、关于私有书架（Markdown 文章页：定位与边界、功能、技术构成、开源库与许可证）、退出登录（退出后停止朗读）。<b>管理后台仅管理员可见</b>：管理员设置里有「管理后台 · 书库、任务、成员与服务配置」整行入口，点开是书库管理 / 导入书籍 / 角色配音 / 成员与权限 / TTS 供应商与用量 / 任务中心 / 审计的概览页；切到成员后入口完全消失（不是置灰），账号卡徽标同步变成「成员」。角色切换只在手机上方演示区，App 设置里没有这个开关。</span></li>
+    </ul>
+
+    <div class="principles">
+      <h2>留给朋友们讨论的取舍</h2>
+      <ul>
+        <li><span class="pnum">?</span><span><b>浮动球的吸附距离：</b>现在拖到离边缘约 20px 内松手就吸附成半球，中间区域自由停留。吸附范围再大更整齐、再小更自由，哪个顺手可以真机试。</span></li>
+        <li><span class="pnum">?</span><span><b>收起后是否自动恢复：</b>原型选了不自动恢复，收起是用户明确意图；切书 / 切章节时是否该自动展开，值得讨论。</span></li>
+        <li><span class="pnum">?</span><span><b>暂停 vs 停止：</b>暂停保留形态方便续播，停止才消失。长时间暂停（比如半小时）要不要自动收成半球？</span></li>
+        <li><span class="pnum">?</span><span><b>回 Dock 的方式：</b>现在只有拖到底部松手一种，点按永远只暂停——语义最干净，不用猜。代价是展开多一次拖动；底部吸附区做大一点、预告高亮明显一点，可以弥补。</span></li>
+        <li><span class="pnum">?</span><span><b>人物入口够不够顺手：</b>人物不在首页底栏，入口是详情整行与书内底栏「人物」（详情、阅读器、人物页全程都在）。听书中途想换某个角色的音色，要么点书内底栏「人物」，要么展开播放器点「音色」——两条路都直达当前这本书。够不够顺手、详情那行要不要再靠上，值得讨论。</span></li>
+        <li><span class="pnum">?</span><span><b>筛选 Tag 只用图标认条件，够不够：</b>四个图标（地球 / 建筑 / 人像 / 图层）在筛选浮层的分组标题里带文字出现一次，Tag 上只留图标省位置。第一次用的人能不能记住、隔段时间还认不认得，值得真机上让没看过的人试；不行就退回「图标 + 两字前缀」。</span></li>
+      </ul>
+    </div>
+
+    <div class="reco">
+      <h2>为什么这样设计</h2>
+      <p>常驻 Dock 的代价是<b>不听书也占 72px</b>；按需显示把高度还给正文，只在真正播放时出现。收起成半球解决「听书时想看全屏正文」，浮动球解决「单手够不着底部 / 想把暂停键放在拇指边」，靠边自动变半球则让它平时不挡正文。形态之间的 morph 动效不是装饰——它让眼睛能<b>追踪播放器去了哪里</b>，不用每次重新找，对护眼尤其重要。</p>
+      <p><b>底栏随作用域：首页三项，书内五项，书内不回首页。</b>首页只放全局内容（书架 / 继续 / 设置）；人物关系和分角色配音是<b>某本书的内容</b>，就跟着书走——详情、阅读器、人物页共用同一条书内底栏（目录 / 人物 / 配色 / 排版 / 听书），标题永远带书名，人物页高亮「人物」。把人物放在首页底栏，用户第一反应只能是「这是哪本书的人物？」；进了书又切回首页底栏，则会让人以为自己已经退出这本书——这两种混乱这次一并修正。</p>
+      <p>方案 B（悬浮胶囊）和 C（Tab 中心键）已退场：选定 A 后，半球 / 浮动球其实吸收了 B 的悬浮感，又保留了 A 的融合与信息完整。</p>
+    </div>
+
+    <div class="try"><b>可以这样试：</b>书架点播放 → 看升起（进度条在与 Tab 的分隔线上）→ 点 » 图标或右滑收成右边缘小半球 → 点按半球只暂停，或把半球拖出来成浮动球 → 拖到左边缘松手看它吸附成半球 → 把它拖到底部松手展开回 Dock，点书名展开播放器停止看下沉。或者直接点「动效演示」。看底栏随作用域：书架是书架 / 继续 / 设置三项，点书右侧 › 进详情立刻变成书内五项（目录 / 人物 / 配色 / 排版 / 听书，详情不选中人物），点底栏「人物」或详情人物整行进人物页仍是书内五项且「人物」高亮，返回详情还是书内五项，只有详情返回书架才恢复首页三项；在人物页直接点目录/配色/排版/听书都原地执行，不跳回首页或阅读器。进阅读器底部仍是播放器 + 同一条底栏的书内五项、没有胶囊盒子（章节 / 书签只在顶栏），点正文中央显隐顶栏与底栏内容、正文可上下滚动。换音色：在《海边小镇》人物页点任意角色的音色行 → 列表默认全部 → 点「筛选」选供应商 Fish Audio + 性别男声 → 确定后看图标 Tag，点 × 单独移除 → 点选一个音色，看人物卡变成「临时更换 · 即时合成」，再打开可恢复默认；点《长安夜行》详情里的人物入口，看它只显示这本书的待生成状态、底栏仍是书内五项并高亮人物，不串到《海边小镇》、也不回首页底栏。点封面回原文：书架点播放 → 点书名展开播放器 → 点大封面，看它关闭展开层、回到阅读器当前句且播放不断、底栏是书内五项（播放条小封面同样可点）。配色统一：设置 → 配色，选一种（如墨绿夜）→ 回书架、进阅读器看整套同步，再点书内底栏「配色」确认选中项一致。设置与权限：设置里逐组看账号卡 / 外观 / 阅读 / 听书 / 书架服务，点「音色试听」试筛选 Tag，点「关于私有书架」滚动文章页再返回；管理员点「管理后台」看概览，然后用手机上方「演示角色」切到成员，回设置确认管理后台入口完全消失、徽标变「成员」，再切回管理员。</div>
+
+    <p class="foot">这是交互原型，书名、人物与正文均为虚构示例数据；播放进度与高亮为前端模拟。原型未改动 private-bookshelf 仓库。</p>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function icon(id,size){return '<svg width="'+size+'" height="'+size+'" aria-hidden="true"><use href="#'+id+'"/></svg>'}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+
+/* ---------- 示例数据（虚构） ---------- */
+var BOOKS=[
+ {id:0,title:"海边小镇",author:"林晚舟",grad:"linear-gradient(160deg,#1d7a68,#0d4a3e 70%)",progress:42,chapter:"第十二章 退潮之后",chapters:36,words:"28.4 万字",intro:"台风过后的第三天，退潮的海滩上露出了一条没人见过的石路。守灯塔的老人说，那是小镇一百年前沉下去的老街。林小满沿着石路往海里走，听见了祖母年轻时的歌声——而祖母，已经三年没有开口说话了。"},
+ {id:1,title:"长安夜行",author:"沈砚",grad:"linear-gradient(160deg,#5b4a8a,#2c2150 72%)",progress:18,chapter:"第七章 更鼓",chapters:58,words:"46.1 万字",intro:"宵禁之后，长安城里只有打更人和贼是醒着的。少年更夫阿九在第三通鼓里，敲出了一声不属于这座城的回响。"},
+ {id:2,title:"山外山",author:"顾青崖",grad:"linear-gradient(160deg,#7a8a4a,#3d4a22 72%)",progress:67,chapter:"第二十一章 云梯",chapters:44,words:"35.7 万字",intro:"修了一辈子山路的老石匠，在最后一座山上遇见了年轻时的自己。两个人决定把剩下的路，一起修完。"},
+ {id:3,title:"纸上灯火",author:"苏蔓",grad:"linear-gradient(160deg,#b06a3a,#6e3a1c 72%)",progress:5,chapter:"第二章 旧信",chapters:29,words:"19.2 万字",intro:"旧书店的阁楼上有一箱没有寄出的信。每一封的收件人都是同一个人，寄信人却各不相同。"},
+ {id:4,title:"雾桥",author:"陈默",grad:"linear-gradient(160deg,#4a6a8a,#22384e 72%)",progress:0,chapter:"第一章 起雾",chapters:33,words:"24.8 万字",intro:"每年立冬，江上的雾里会出现一座桥。走过桥的人都会忘记一件事——除了守桥的盲老人，他什么都记得。"}
+];
+var CHAPTERS=["第一章 灯塔熄了","第二章 退潮的早晨","第三章 阿婆的歌","第四章 石路","第五章 旧渔网","第六章 周屿回来那天","第七章 盐仓","第八章 夜里的潮声","第九章 一封没有字的信","第十章 镇长的账本","第十一章 台风眼","第十二章 退潮之后","第十三章 海底老街","第十四章 祖母开口"];
+var PAGES=[
+ [["台风过后的第三天清晨，海退得比任何人记忆里都远。","林小满站在礁石上，看见湿漉漉的海滩中央，露出了一条笔直的石路。","石板一块挨着一块，一直伸进雾里，像是谁在海底铺了一条回家的路。"],
+  ["守灯塔的陈伯拄着拐杖走过来，鞋底沾满了黑泥。","他盯着那条石路看了很久，忽然说：「老街回来了。」","「什么老街？」小满问。","陈伯没有回答，只是把拐杖往泥里重重一顿。"],
+  ["祖母坐在院子里晒太阳，膝盖上摊着一件织了一半的毛衣。","三年前中风之后，她再没有说过一句话。","可那天小满推开院门时，清清楚楚听见祖母在哼歌。","调子很旧，是镇上早就没人会唱的渔歌。"]],
+ [["周屿是傍晚到的，背着一个比他还高的登山包。","他站在院门口，冲小满笑：「听说海底下长出一条街，我回来看看。」","「你消息倒灵通。」小满把他让进屋，「北京的工作不要了？」","「请了年假。」他说，「再不回来，镇子都要被海收走了。」"],
+  ["晚饭是阿婆做的，海蛎煎和一锅地瓜粥。","周屿吃得满头大汗，说还是家里的饭香。","阿婆给他添粥，慢悠悠地说：「香就多吃点，夜里退潮，你们年轻人去看看那条路。」","小满和周屿对视一眼，都没说话。"],
+  ["夜里十一点，潮水退到了最低。","月亮挂在灯塔尖上，把石路照得发白。","小满打着手电走在前面，周屿跟在后面，鞋踩在石板上，发出空空的回声。","「你听。」周屿忽然拉住她，「底下有声音。」"]],
+ [["石板底下，传来隐隐约约的市声。","有卖鱼的吆喝，有算盘珠子的脆响，还有小孩子追跑的笑声。","小满蹲下来，把耳朵贴在冰凉的石板上。","她听见一个年轻女人的声音，在唱祖母白天哼的那首渔歌。"],
+  ["「小满。」周屿的声音有点发抖，「这条路，是不是通到一百年前的镇子？」","小满没有回答。","她想起祖母毛衣上织了一半的花纹——那是一条街，两边是店铺，尽头是一座灯塔。","祖母织了三年，原来织的是一张地图。"],
+  ["远处，潮水开始往回涨了。","陈伯站在礁石上，冲他们挥手，喊声被海风撕得七零八落。","小满站起来，最后看了一眼雾里的石路。","「明天夜里，」她说，「我们带上祖母的毛衣，再来。」"]]
+];
+/* defaultVoice = 后端默认分配；tempVoice = 用户前端临时更换（走即时合成），null 表示未更换 */
+var CHARS=[
+ {name:"林小满",role:"女主角",desc:"在镇上开旧书店，性子慢，记性极好。祖母的歌是她解开老街之谜的钥匙。",defaultVoice:0,tempVoice:null,color:"#1d7a68",initial:"满"},
+ {name:"周屿",role:"男主角",desc:"青梅竹马，在北京做建筑设计。台风后请假回镇，陪小满夜探石路。",defaultVoice:1,tempVoice:null,color:"#4a6a8a",initial:"屿"},
+ {name:"阿婆",role:"长辈",desc:"小满的祖母，三年未开口，却哼起了失传的渔歌，毛衣里藏着老街地图。",defaultVoice:2,tempVoice:null,color:"#b06a3a",initial:"婆"},
+ {name:"陈伯",role:"守灯人",desc:"守了四十年灯塔，知道老街沉下去那一夜的全部真相。",defaultVoice:3,tempVoice:null,color:"#5b4a8a",initial:"伯"},
+ {name:"镇长",role:"配角",desc:"一心想把石路开发成景点，账本里藏着镇子的旧债。",defaultVoice:null,tempVoice:null,color:"#7a8a4a",initial:"镇"}
+];
+/* 音色目录（虚构示例）：四个筛选维度与真实系统一致——语言 / 供应商 / 性别 / 类型 */
+var VOICE_CATALOG=[
+ {id:0,name:"青衣",trait:"温润清亮",lang:"普通话",provider:"Fish Audio",gender:"女声",type:"独立音色"},
+ {id:1,name:"少年音",trait:"干净少年感",lang:"普通话",provider:"Qwen TTS",gender:"男声",type:"独立音色"},
+ {id:2,name:"慈祥",trait:"温和长辈",lang:"普通话",provider:"Azure Speech",gender:"女声",type:"独立音色"},
+ {id:3,name:"沧桑",trait:"沙哑厚重",lang:"普通话",provider:"Fish Audio",gender:"男声",type:"独立音色"},
+ {id:4,name:"海风少年",trait:"明亮自然",lang:"普通话",provider:"Fish Audio",gender:"男声",type:"独立音色"},
+ {id:5,name:"沉稳旁白",trait:"叙事感强",lang:"普通话",provider:"Azure Speech",gender:"男声",type:"独立音色"},
+ {id:6,name:"温润女声",trait:"柔和亲切",lang:"普通话",provider:"Speechify",gender:"女声",type:"独立音色"},
+ {id:7,name:"清亮少女",trait:"活泼轻快",lang:"普通话",provider:"Qwen TTS",gender:"女声",type:"独立音色"},
+ {id:8,name:"海岛渔歌",trait:"悠扬婉转",lang:"粤语",provider:"Fish Audio",gender:"女声",type:"独立音色"},
+ {id:9,name:"港湾男声",trait:"低沉稳重",lang:"粤语",provider:"Azure Speech",gender:"男声",type:"独立音色"},
+ {id:10,name:"街坊群像",trait:"市井群像",lang:"粤语",provider:"音色组",gender:"中性",type:"音色组"},
+ {id:11,name:"小镇群像",trait:"多人场景",lang:"普通话",provider:"音色组",gender:"中性",type:"音色组"},
+ {id:12,name:"旁白双人组",trait:"男女旁白",lang:"普通话",provider:"音色组",gender:"中性",type:"音色组"},
+ {id:13,name:"Storyteller",trait:"英文叙事",lang:"英语",provider:"Speechify",gender:"中性",type:"独立音色"},
+ {id:14,name:"Night Reader",trait:"低沉英文",lang:"英语",provider:"Qwen TTS",gender:"男声",type:"独立音色"},
+ {id:15,name:"机械测试音",trait:"联调测试",lang:"普通话",provider:"Mock",gender:"未知",type:"独立音色"}
+];
+/* 图标即条件名：筛选浮层里图标带文字出现，Tag 上只留图标 */
+var VOICE_FILTERS=[
+ {key:"lang",name:"语言",icon:"i-lang",options:["普通话","粤语","英语"]},
+ {key:"provider",name:"供应商",icon:"i-provider",options:["Qwen TTS","Azure Speech","Fish Audio","Speechify","音色组","Mock"]},
+ {key:"gender",name:"性别",icon:"i-gender",options:["男声","女声","中性","未知"]},
+ {key:"type",name:"类型",icon:"i-type",options:["独立音色","音色组"]}
+];
+var TOTAL_SEC=18*60+24;
+
+var S={
+ view:"shelf", theme:"sepia", form:"hidden",
+ book:0, detailBook:0, chapter:11, page:0,
+ peopleBook:0, peopleReturn:"detail", peopleReturnDetail:0,
+ playing:false, stopped:true, progress:38.4, sentIdx:2, tick:0,
+ chrome:true, panel:null, bookmarked:false,
+ fontSize:19, highlight:"sentence", lockMode:"chapter",
+ speed:1.0, timer:"关闭", voice:"分角色朗读", sheetOpen:false,
+ query:"", risenOnce:false, learnedCollapse:false,
+ side:"right", edgeY:null, ballX:null, ballY:null, hintSeen:{},
+ voiceChar:null, previewVoice:null, voiceMode:"char", role:"admin",
+ voiceFilters:{lang:null,provider:null,gender:null,type:null}, filterDraft:null
+};
+var SPEEDS=[0.75,1.0,1.25,1.5,2.0], TIMERS=["关闭","10 分钟","30 分钟","本章结束"];
+/* 配色样式表：以后加样式只往这里加一项 + 一段同名 CSS 变量，网格自动滚动容纳 */
+var THEMES=[
+ {id:"light",name:"纸白",bg:"#fbfaf5",surface:"#ffffff",ink:"#1d2c27",accent:"#106454",hl:"#cfe5d6"},
+ {id:"sepia",name:"米黄",bg:"#f6ecd6",surface:"#faf2df",ink:"#3c3122",accent:"#12685a",hl:"#ecd9a4"},
+ {id:"green",name:"护眼绿",bg:"#e6f0da",surface:"#eaf2e0",ink:"#24351f",accent:"#2e6b3e",hl:"#bcd8a8"},
+ {id:"gray",name:"浅灰",bg:"#f2f2f1",surface:"#f5f5f5",ink:"#26282a",accent:"#3d5a73",hl:"#cfdbe6"},
+ {id:"parchment",name:"羊皮纸",bg:"#efe2c4",surface:"#f4ead2",ink:"#40331d",accent:"#7c4f16",hl:"#e3cb92"},
+ {id:"mist",name:"雾蓝",bg:"#e8f0f5",surface:"#eef4f8",ink:"#22333f",accent:"#2f6385",hl:"#bcd4e6"},
+ {id:"pink",name:"豆沙粉",bg:"#f7e9e4",surface:"#faf0ec",ink:"#3f2a28",accent:"#9c4a52",hl:"#ecc7bd"},
+ {id:"dark",name:"夜间黑",bg:"#122019",surface:"#1a2925",ink:"#e4ede8",accent:"#4cc2a4",hl:"#24503f"},
+ {id:"charcoal",name:"深灰",bg:"#212224",surface:"#2a2b2e",ink:"#e8e8e6",accent:"#d8b36a",hl:"#4a4230"},
+ {id:"inkgreen",name:"墨绿夜",bg:"#0f2a21",surface:"#143129",ink:"#e2efe6",accent:"#5fd0a8",hl:"#25604a"}
+];
+function themeOf(id){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===id)return THEMES[i];return THEMES[1]}
+var screen=$("#screen"), tabDock=$("#tabDock"), player=$("#player");
+
+function book(){return BOOKS[S.book]}
+function chapterName(){return CHAPTERS[S.chapter]}
+function fmt(sec){sec=Math.max(0,Math.round(sec));return Math.floor(sec/60)+":"+("0"+(sec%60)).slice(-2)}
+function remain(){return TOTAL_SEC*(1-S.progress/100)}
+function elapsed(){return TOTAL_SEC*S.progress/100}
+function coverHTML(b,size){return '<span class="cover '+size+'" style="background:'+b.grad+'"><span class="ct">'+esc(b.title)+'</span><span class="ca">'+esc(b.author)+'</span></span>'}
+function playIcon(size){return icon(S.playing&&!S.stopped?"i-pause":"i-play",size)}
+/* 章节名只在阅读器顶栏出现；进度与剩余时间合并进播放器副标题一行，不再单独成行 */
+function statusText(){
+ var pct=Math.round(S.progress)+"%";
+ if(S.stopped) return "已停止 · 本章 "+pct;
+ if(S.playing) return "本章 "+pct+" · 还剩 "+fmt(remain());
+ return "已暂停 · 本章 "+pct+" · 还剩 "+fmt(remain());
+}
+var toastTimer=null;
+function toast(msg){
+ var t=$("#toast"); t.textContent=msg; t.classList.add("show");
+ clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show")},2200);
+}
+
+/* ---------- 书架 ---------- */
+function renderFeatured(){
+ var b=book();
+ $("#featured").innerHTML=
+  coverHTML(b,"md")+
+  '<div class="fmeta"><div class="ftag">'+(S.stopped?"上次听到":S.playing?"正在听":"继续听")+'</div>'+
+  '<div class="ftitle">'+esc(b.title)+'</div>'+
+  '<div class="fsub">'+esc(chapterName())+'</div>'+
+  '<div class="pbar"><i data-prog style="width:'+S.progress+'%"></i></div></div>'+
+  '<button class="round-play" data-act="play-toggle" aria-label="'+(S.playing?"暂停":"播放")+'">'+playIcon(24)+'</button>';
+}
+function renderShelf(){
+ renderFeatured();
+ var q=S.query.trim();
+ var list=BOOKS.filter(function(b){return !q||b.title.indexOf(q)>-1||b.author.indexOf(q)>-1});
+ $("#bookList").innerHTML=list.length?list.map(function(b){
+  return '<div class="book-row">'+
+   '<button class="book-main" data-act="open-book" data-v="'+b.id+'" aria-label="阅读《'+esc(b.title)+'》">'+
+    coverHTML(b,"md")+
+    '<span class="bmeta"><span class="btitle">'+esc(b.title)+'</span>'+
+    '<span class="bsub" style="display:block">'+esc(b.author)+' · '+esc(b.chapter)+'</span>'+
+    '<span class="pbar" style="display:block"><i style="width:'+b.progress+'%"></i></span></span>'+
+   '</button>'+
+   '<button class="chev" data-act="listen-book" data-v="'+b.id+'" aria-label="听《'+esc(b.title)+'》">'+icon("i-head",21)+'</button>'+
+   '<button class="chev" data-act="detail" data-v="'+b.id+'" aria-label="《'+esc(b.title)+'》详情">'+icon("i-chev-r",20)+'</button>'+
+  '</div>';
+ }).join(""):'<div class="empty">没有找到匹配的书。<br>换个书名或作者试试。</div>';
+}
+
+/* ---------- 详情 ---------- */
+function renderDetail(){
+ var b=BOOKS[S.detailBook];
+ var toc=CHAPTERS.map(function(c,i){
+  var cur=(b.id===S.book&&i===S.chapter);
+  return '<button class="toc-row'+(cur?" cur":"")+'" data-act="chapter" data-v="'+i+'"><span class="tn">'+(i+1)+'</span><span class="tt">'+esc(c)+'</span><span class="tstate">'+(cur?"正在听":(b.id===S.book&&i<S.chapter)?"已读":"")+'</span></button>';
+ }).join("");
+ $("#view-detail").innerHTML=
+  '<div class="back-row"><button class="back-btn" data-act="tab" data-v="shelf">'+icon("i-chev-l",20)+'书架</button></div>'+
+  '<div class="detail-head">'+coverHTML(b,"lg")+
+   '<div class="dmeta"><h2>'+esc(b.title)+'</h2><div class="dauthor">'+esc(b.author)+'</div>'+
+   '<div class="dstat">共 '+b.chapters+' 章 · '+b.words+'<br>已读 '+b.progress+'% · '+esc(b.chapter)+'<br>'+(b.id===0?'分角色配音：已配 '+assignedCount()+' / '+CHARS.length+' 人':'人物分析待生成')+'</div></div></div>'+
+  '<div class="detail-actions">'+
+   '<button class="btn-primary" data-act="open-book" data-v="'+b.id+'">'+icon("i-book",20)+'继续阅读</button>'+
+   '<button class="btn-ghost" data-act="listen-book" data-v="'+b.id+'">'+icon("i-head",20)+'听书</button></div>'+
+  '<button class="people-entry" data-act="people-open" data-v="'+b.id+'" aria-label="《'+esc(b.title)+'》人物，关系与配音'+(b.id===0?'，已配音 '+assignedCount()+' / '+CHARS.length:'，人物分析待生成')+'">'+
+   '<span class="pe-icon">'+icon("i-people",21)+'</span>'+
+   '<span class="pe-meta"><span class="pe-title">人物</span>'+
+   '<span class="pe-sub">关系与配音 · '+(b.id===0?'已配音 '+assignedCount()+' / '+CHARS.length:'人物分析待生成')+'</span></span>'+
+   icon("i-chev-r",19)+'</button>'+
+  '<p class="intro" style="margin-top:16px">'+esc(b.intro)+'</p>'+
+  '<div class="sec-title">目录 <span>点任意一章直接跳过去</span></div>'+toc+
+  '<div style="height:12px"></div>';
+}
+
+/* ---------- 阅读器 ---------- */
+function flatSentences(){var out=[];PAGES[S.page].forEach(function(p,pi){p.forEach(function(s){out.push({text:s,para:pi})})});return out}
+function currentSentence(){var f=flatSentences();return f[Math.min(S.sentIdx,f.length-1)].text}
+function renderReader(){
+ var idx=0;
+ var body=PAGES[S.page].map(function(p,pi){
+  var sents=p.map(function(s){
+   var cur=(idx===S.sentIdx),myIdx=idx; idx++;
+   return '<span class="sent'+(cur&&S.highlight==="sentence"?" current":"")+'" data-sent-idx="'+myIdx+'">'+esc(s)+'</span>';
+  }).join("");
+  var curPara=flatSentences()[Math.min(S.sentIdx,flatSentences().length-1)].para===pi;
+  return '<p class="'+(curPara&&S.highlight==="para"?"current-para":"")+'">'+sents+'</p>';
+ }).join("");
+ var rs=$("#readerScroll");
+ var rkey=S.book+"-"+S.chapter+"-"+S.page;
+ var keepTop=(renderReader._key===rkey)?rs.scrollTop:0;
+ renderReader._key=rkey;
+ rs.innerHTML=
+  '<div class="reader-title">'+esc(chapterName())+'</div>'+
+  '<div class="reader-body" style="font-size:'+S.fontSize+'px">'+body+'</div>';
+ rs.scrollTop=keepTop;
+ $("#pageInd").textContent=(S.page+1)+" / "+PAGES.length;
+ /* 返回、章节、书签只在顶栏出现一次 */
+ $("#readerTop").innerHTML=
+  '<button class="icon-btn" data-act="tab" data-v="shelf" aria-label="返回书架">'+icon("i-chev-l",24)+'</button>'+
+  '<div class="rt-title">'+esc(book().title)+' · '+esc(chapterName())+'</div>'+
+  '<button class="icon-btn'+(S.bookmarked?" on":"")+'" data-act="bookmark" aria-label="书签">'+icon(S.bookmarked?"i-bookmark-f":"i-bookmark",22)+'</button>';
+ updateBookTools(false);
+ renderPanel();
+}
+function renderPanel(){
+ var p=$("#readerPanel"),tw=$("#themeWrap");
+ /* 配色是全 App 同一套方案：设置与书内底栏打开同一个 sheet、同一选中态；
+    目录/排版面板只属于书内作用域，首页不出现 */
+ if(S.panel!=="color"&&!inBookScope()){p.className="reader-panel";p.innerHTML="";tw.classList.remove("open");tw.setAttribute("aria-hidden","true");return}
+ if(S.panel==="color"){
+  p.className="reader-panel";p.innerHTML="";
+  var grid=$("#themeGrid"),keepScroll=grid.scrollTop;
+  $("#themeHead").innerHTML='<span class="th-title">配色</span>'+
+   '<span class="th-sub">当前「'+esc(themeOf(S.theme).name)+'」· 点选即时预览</span>'+
+   '<button class="theme-close" data-act="close-color" aria-label="关闭配色选择">'+icon("i-close",19)+'</button>';
+  grid.innerHTML=THEMES.map(function(t){
+   var on=t.id===S.theme;
+   return '<button class="theme-card'+(on?" on":"")+'" data-act="theme-pick" data-v="'+t.id+'" aria-pressed="'+on+'" aria-label="配色 '+esc(t.name)+(on?"，当前":"")+'">'+
+    '<span class="tp" style="background:'+t.bg+';color:'+t.ink+'">'+
+     '<span class="tp-title" style="display:block">退潮之后</span>'+
+     '<span class="tp-text" style="display:block"><mark style="background:'+t.hl+'">台风过后的第三天清晨</mark>，海退得比任何人记忆里都远。</span></span>'+
+    '<span class="tn-row" style="background:'+t.surface+';color:'+t.ink+'">'+esc(t.name)+
+     '<span class="tn-dot" style="background:'+t.accent+'"></span></span>'+
+    '<span class="tp-check">'+icon("i-check",13)+'</span></button>';
+  }).join("");
+  grid.scrollTop=keepScroll;
+  tw.classList.add("open");tw.setAttribute("aria-hidden","false");
+  return;
+ }
+ tw.classList.remove("open");tw.setAttribute("aria-hidden","true");
+ if(!S.panel){p.className="reader-panel";p.innerHTML="";return}
+ p.className="reader-panel show";
+ if(S.panel==="toc"){
+  /* 目录面板在详情/阅读器/人物页原地打开：顶部是这本书的进度，点章节才进阅读器。
+     作用域书就是当前播放书时进度条可拖；是另一本书时显示它自己的已读进度，不串书 */
+  var sb=scopeBook(),isCur=sb.id===S.book,prog=isCur?S.progress:sb.progress;
+  p.innerHTML='<div class="toc-prog"><div class="prow"><span>《'+esc(sb.title)+'》'+(isCur?"本章":"已读")+'进度 <b'+(isCur?" data-prog-pct":"")+'>'+Math.round(prog)+'%</b></span><span>'+(isCur?'还剩 <span data-remain>'+fmt(remain())+'</span>':'共 '+sb.chapters+' 章')+'</span></div>'+
+   '<input type="range" id="progRange" min="0" max="100" step="0.5" value="'+prog+'"'+(isCur?' aria-label="本章进度，拖动跳转"':' disabled aria-label="《'+esc(sb.title)+'》已读进度"')+'>'+
+   '<div class="prow"><span>'+(isCur?'<span data-elapsed>'+fmt(elapsed())+'</span>':esc(sb.author))+'</span><span>'+esc(isCur?chapterName():sb.chapter)+'</span><span>'+(isCur?'-<span data-remain>'+fmt(remain())+'</span>':sb.words)+'</span></div></div>'+
+   "<h3>目录 · 点一章跳转</h3>"+CHAPTERS.map(function(c,i){
+   var cur=isCur&&i===S.chapter;
+   return '<button class="toc-row'+(cur?" cur":"")+'" data-act="chapter" data-v="'+i+'"><span class="tn">'+(i+1)+'</span><span class="tt">'+esc(c)+'</span><span class="tstate">'+(cur?"当前":"")+'</span></button>';
+  }).join("");
+  if(isCur)$("#progRange").addEventListener("input",function(e){S.progress=parseFloat(e.target.value);updateProgressUI()});
+ }else if(S.panel==="layout"){
+  p.innerHTML='<h3>排版 · 正文字号</h3><div class="font-ctl">'+
+   '<button data-act="font" data-v="-1" aria-label="减小字号">A−</button>'+
+   '<div class="fv">'+S.fontSize+' px</div>'+
+   '<button data-act="font" data-v="1" aria-label="增大字号">A＋</button></div>'+
+   '<div class="prow" style="margin-top:12px"><span>行距 1.95 · 已按护眼预设</span><span>上限放开到 26</span></div>';
+ }
+}
+
+/* ---------- 人物（书内子页，作用域 = S.peopleBook） ---------- */
+function assignedCount(){return CHARS.filter(function(c){return currentVoiceId(c)!==null}).length}
+function peopleBackLabel(){
+ return S.peopleReturn==="reader"?"阅读":S.peopleReturn==="shelf"?"书架":S.peopleReturn==="settings"?"设置":"详情";
+}
+function renderPeople(){
+ var b=BOOKS[S.peopleBook],sec=$("#view-people");
+ var keepScroll=(sec.dataset.book===String(b.id))?sec.scrollTop:0;
+ sec.dataset.book=String(b.id);
+ sec.setAttribute("aria-label","《"+b.title+"》人物");
+ var head='<div class="back-row"><button class="back-btn" data-act="people-back" aria-label="返回'+peopleBackLabel()+'">'+icon("i-chev-l",20)+peopleBackLabel()+'</button></div>'+
+  '<div class="view-pad"><h1 class="people-title">《'+esc(b.title)+'》人物</h1>'+
+  '<p class="lede">人物关系 · 分角色配音'+(b.id===0?" · 点音色可为角色临时更换":"")+'</p></div>';
+ if(b.id!==0){
+  /* 原型只有《海边小镇》有完整人物数据；其他书明确显示本书待生成，绝不串书 */
+  sec.innerHTML=head+
+   '<div class="people-empty"><span class="pe-icon">'+icon("i-people",24)+'</span>'+
+   '<div class="pe-empty-title">《'+esc(b.title)+'》人物分析待生成</div>'+
+   '<p>分析完成后，这里会出现这本书的人物关系图和每个角色的配音，可以逐个更换音色。</p></div>'+
+   '<div style="height:10px"></div>';
+  sec.scrollTop=keepScroll;
+  return;
+ }
+ sec.innerHTML=head+
+  '<div class="rel-map" id="relMap"></div>'+
+  '<div class="sec-title">主要人物 <span id="charCount"></span></div>'+
+  '<div id="charList"></div><div style="height:10px"></div>';
+ var nodes=[
+  {x:170,y:52,r:27,c:"#1d7a68",t:"满",n:"林小满"},
+  {x:66,y:118,r:23,c:"#4a6a8a",t:"屿",n:"周屿"},
+  {x:274,y:118,r:23,c:"#b06a3a",t:"婆",n:"阿婆"},
+  {x:96,y:196,r:21,c:"#5b4a8a",t:"伯",n:"陈伯"},
+  {x:248,y:196,r:21,c:"#7a8a4a",t:"镇",n:"镇长"}
+ ];
+ var links=[[0,1,"青梅竹马"],[0,2,"祖孙"],[0,3,"忘年交"],[2,3,"旧识"],[0,4,"对立"],[1,4,"谈判"]];
+ var svg='<svg viewBox="0 0 340 238" role="img" aria-label="人物关系简图">';
+ links.forEach(function(l){
+  var a=nodes[l[0]],b=nodes[l[1]];
+  svg+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="var(--line)" stroke-width="1.6"/>';
+  svg+='<text x="'+((a.x+b.x)/2)+'" y="'+((a.y+b.y)/2-5)+'" text-anchor="middle" font-size="11" fill="var(--sub)">'+l[2]+'</text>';
+ });
+ nodes.forEach(function(n){
+  svg+='<circle cx="'+n.x+'" cy="'+n.y+'" r="'+n.r+'" fill="'+n.c+'"/>';
+  svg+='<text x="'+n.x+'" y="'+(n.y+6)+'" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">'+n.t+'</text>';
+  svg+='<text x="'+n.x+'" y="'+(n.y+n.r+16)+'" text-anchor="middle" font-size="12" fill="var(--ink)">'+n.n+'</text>';
+ });
+ svg+="</svg>";
+ $("#relMap").innerHTML=svg;
+ var assigned=assignedCount();
+ var cc=$("#charCount"); if(cc)cc.textContent="已配音 "+assigned+" / "+CHARS.length;
+ $("#charList").innerHTML=CHARS.map(function(c,i){
+  var v=voiceById(currentVoiceId(c));
+  var source=c.tempVoice!==null?'<span class="vsource temp">临时更换 · 即时合成</span>'
+    :v?'<span class="vsource">后端默认</span>'
+    :'<span class="vsource">后端尚未分配</span>';
+  var label="为"+c.name+(v?"更换音色，当前"+v.name+"，"+(c.tempVoice!==null?"临时更换，即时合成":"后端默认"):"选择音色，当前待分配");
+  return '<div class="char-card"><div class="char-top"><span class="avatar" style="background:'+c.color+'">'+c.initial+'</span>'+
+   '<div class="cmeta"><div class="cname">'+esc(c.name)+'<span>'+esc(c.role)+'</span></div>'+
+   '<div class="cdesc">'+esc(c.desc)+'</div></div></div>'+
+   '<button class="voice-row" data-act="voice-open" data-v="'+i+'" aria-label="'+esc(label)+'">'+
+    '<span class="vicon">'+icon("i-voice",18)+'</span>'+
+    '<span class="vmeta"><span class="vname">'+esc(v?v.name:"待分配音色")+'</span>'+source+'</span>'+
+    '<span class="vact">'+(v?"更换":"选择")+icon("i-chev-r",17)+'</span>'+
+   '</button></div>';
+ }).join("");
+ sec.scrollTop=keepScroll;
+}
+
+/* ---------- 音色更换 ---------- */
+function voiceById(id){
+ if(id===null||id===undefined)return null;
+ for(var i=0;i<VOICE_CATALOG.length;i++)if(VOICE_CATALOG[i].id===id)return VOICE_CATALOG[i];
+ return null;
+}
+function currentVoiceId(c){return c.tempVoice!==null?c.tempVoice:c.defaultVoice}
+function activeFilterCount(f){return VOICE_FILTERS.filter(function(g){return f[g.key]}).length}
+function filteredVoices(f){
+ return VOICE_CATALOG.filter(function(v){
+  return VOICE_FILTERS.every(function(g){return !f[g.key]||v[g.key]===f[g.key]});
+ });
+}
+function renderVoiceSheet(keepScroll){
+ /* 两种模式共用同一目录/筛选/Tag：为角色更换（书内人物页），或设置里的仅试听 */
+ var previewOnly=S.voiceMode==="preview";
+ if(!previewOnly&&S.voiceChar===null)return;
+ var c=previewOnly?null:CHARS[S.voiceChar],cur=c?voiceById(currentVoiceId(c)):null;
+ var list=filteredVoices(S.voiceFilters),n=activeFilterCount(S.voiceFilters);
+ var oldList=$("#voiceSheetBody .vlist"),scroll=keepScroll&&oldList?oldList.scrollTop:0;
+ var currentLine=previewOnly
+  ?'仅试听，不更改任何角色的朗读音色 · 试听会消耗用量'
+  :cur
+  ?'《'+esc(BOOKS[S.peopleBook].title)+'》 · 当前 <b>'+esc(cur.name)+'</b> · '+(c.tempVoice!==null?'<span class="temp">临时更换 · 即时合成</span>':"后端默认")
+  :'《'+esc(BOOKS[S.peopleBook].title)+'》 · 当前待分配 · 选一个音色即走即时合成';
+ var tags=VOICE_FILTERS.filter(function(g){return S.voiceFilters[g.key]}).map(function(g){
+  var val=S.voiceFilters[g.key];
+  return '<button class="ftag" data-act="filter-tag-remove" data-k="'+g.key+'" '+
+   'aria-label="移除'+g.name+'筛选：'+esc(val)+'" title="移除'+g.name+'筛选：'+esc(val)+'">'+
+   '<span class="ftag-icon">'+icon(g.icon,16)+'</span>'+esc(val)+
+   '<span class="ftag-x">'+icon("i-close",14)+'</span></button>';
+ }).join("");
+ var items=list.length?list.map(function(v){
+  var isCur=cur&&v.id===cur.id,isDefault=c&&v.id===c.defaultVoice,previewing=S.previewVoice===v.id;
+  var badge=previewOnly?(previewing?'<span class="vp-badge">试听中</span>':"")
+    :isCur?'<span class="vp-badge">当前</span>'
+    :isDefault?'<span class="vp-badge default">后端默认</span>':"";
+  var meta=[v.lang,v.provider,v.gender,v.type].map(function(s){
+   return '<span class="vp-seg">'+esc(s)+'</span>';
+  }).join(" · ")+(previewing&&!previewOnly?' · <span class="vp-seg">试听中</span>':"");
+  var pickLabel=previewOnly
+   ?(previewing?"停止试听":"试听")+"「"+v.name+"」，"+v.lang+" · "+v.provider+" · "+v.gender+" · "+v.type+"，仅试听不更改朗读音色"
+   :"把"+c.name+"的音色换成「"+v.name+"」，"+v.lang+" · "+v.provider+" · "+v.gender+" · "+v.type+(isCur?"，当前音色":"");
+  return '<div class="voice-item'+(isCur?" current":"")+'">'+
+   '<button class="preview-btn'+(previewing?" playing":"")+'" data-act="voice-preview" data-v="'+v.id+'" '+
+    'aria-label="'+(previewing?"停止试听":"试听")+"「"+esc(v.name)+"」"+(previewing?"，试听中":"")+'" aria-pressed="'+previewing+'">'+
+    icon(previewing?"i-pause":"i-play",19)+'</button>'+
+   '<button class="voice-pick" data-act="'+(previewOnly?"voice-preview":"voice-pick")+'" data-v="'+v.id+'" aria-label="'+esc(pickLabel)+'">'+
+    '<span class="vp-meta"><span class="vp-name">'+esc(v.name)+'<span>'+esc(v.trait)+'</span></span>'+
+    '<span class="vp-sub">'+meta+'</span></span>'+
+    badge+'</button></div>';
+ }).join("")
+  :'<div class="vempty">没有符合这些条件的音色。<br>放宽一个条件，或清除全部筛选。'+
+   '<br><button class="btn-ghost" data-act="filter-clear">清除筛选</button></div>';
+ $("#voiceSheetBody").innerHTML=
+  '<div class="vhead"><div class="vhead-meta">'+
+   '<div class="vtitle">'+(previewOnly?"音色试听":"为"+esc(c.name)+"更换音色")+'</div>'+
+   '<div class="vcurrent">'+currentLine+'</div></div>'+
+   (!previewOnly&&c.tempVoice!==null?'<button class="restore-btn" data-act="voice-restore" aria-label="'+(c.defaultVoice!==null?"恢复"+esc(c.name)+"的后端默认音色":"撤销"+esc(c.name)+"的临时音色选择，回到待分配")+'">'+icon("i-restore",16)+(c.defaultVoice!==null?"恢复默认":"撤销选择")+'</button>':"")+
+   '<button class="theme-close" data-act="voice-close" aria-label="关闭音色选择">'+icon("i-close",19)+'</button></div>'+
+  '<div class="vtoolbar"><span class="vcount">'+(n?"筛选结果":"全部音色")+" · "+list.length+' 个</span>'+
+   '<button class="filter-btn'+(n?" has":"")+'" data-act="filter-open" aria-label="筛选音色'+(n?"，已选 "+n+" 个条件":"")+'">'+
+    icon("i-filter",17)+'筛选'+(n?'<span class="filter-badge">'+n+'</span>':"")+'</button></div>'+
+  (tags?'<div class="tag-row" aria-label="已选筛选条件">'+tags+'</div>':"")+
+  '<div class="vlist">'+items+
+   (list.length?'<p class="vnote">'+(previewOnly?"试听会消耗用量，不会更改朗读音色；试听为原型模拟。":"点选即临时更换，走即时合成；试听为原型模拟。")+'</p>':"")+
+  '</div>';
+ var newList=$("#voiceSheetBody .vlist"); if(newList)newList.scrollTop=scroll;
+}
+function openVoiceSheet(idx){
+ S.voiceMode="char";S.voiceChar=idx;S.previewVoice=null;renderVoiceSheet();
+ var w=$("#voiceWrap");w.classList.add("open");w.setAttribute("aria-hidden","false");
+}
+function openVoicePreview(){
+ S.voiceMode="preview";S.voiceChar=null;S.previewVoice=null;renderVoiceSheet();
+ var w=$("#voiceWrap");w.classList.add("open");w.setAttribute("aria-hidden","false");
+}
+function closeVoiceSheet(){
+ closeFilterSheet();
+ S.previewVoice=null;
+ var w=$("#voiceWrap");w.classList.remove("open");w.setAttribute("aria-hidden","true");
+}
+function renderFilterSheet(keepScroll){
+ if(!S.filterDraft)return;
+ var oldBody=$("#filterSheetBody .fbody"),scroll=keepScroll&&oldBody?oldBody.scrollTop:0;
+ var count=filteredVoices(S.filterDraft).length;
+ $("#filterSheetBody").innerHTML=
+  '<div class="vhead"><div class="vhead-meta">'+
+   '<div class="vtitle">筛选音色</div>'+
+   '<div class="vcurrent">每组单选，选「全部」即不限；确定后才应用</div></div>'+
+   '<button class="theme-close" data-act="filter-close" aria-label="关闭筛选，不应用未确认的修改">'+icon("i-close",19)+'</button></div>'+
+  '<div class="fbody">'+VOICE_FILTERS.map(function(g){
+   var sel=S.filterDraft[g.key];
+   var chips=[""].concat(g.options).map(function(o){
+    var on=(sel||"")===o;
+    return '<button class="fchip'+(on?" on":"")+'" data-act="filter-chip" data-k="'+g.key+'" data-v="'+esc(o)+'" aria-pressed="'+on+'" aria-label="'+g.name+"："+(o||"全部")+'">'+esc(o||"全部")+'</button>';
+   }).join("");
+   return '<div class="fgroup"><div class="fgroup-title">'+
+    '<span class="fg-icon">'+icon(g.icon,17)+'</span>'+g.name+
+    (sel?'<span class="fg-val">'+esc(sel)+'</span>':"")+'</div>'+
+    '<div class="fchips">'+chips+'</div></div>';
+  }).join("")+'</div>'+
+  '<div class="ffoot"><button class="reset" data-act="filter-reset">重置</button>'+
+   '<button class="confirm" data-act="filter-confirm">确定 · '+count+' 个音色</button></div>';
+ var newBody=$("#filterSheetBody .fbody"); if(newBody)newBody.scrollTop=scroll;
+}
+function openFilterSheet(){
+ S.filterDraft={lang:S.voiceFilters.lang,provider:S.voiceFilters.provider,gender:S.voiceFilters.gender,type:S.voiceFilters.type};
+ renderFilterSheet();
+ var w=$("#filterWrap");w.classList.add("open");w.setAttribute("aria-hidden","false");
+}
+function closeFilterSheet(){
+ S.filterDraft=null;
+ var w=$("#filterWrap");w.classList.remove("open");w.setAttribute("aria-hidden","true");
+}
+
+/* ---------- 设置 ---------- */
+function segHTML(key,opts,val){
+ return '<div class="seg" role="group">'+opts.map(function(o){
+  return '<button data-act="seg" data-k="'+key+'" data-v="'+o[0]+'" class="'+(val===o[0]?"on":"")+'" aria-pressed="'+(val===o[0])+'">'+o[1]+'</button>';
+ }).join("")+'</div>';
+}
+function setLinkHTML(act,iconId,name,desc,valueHTML,danger,v){
+ return '<button class="set-link" data-act="'+act+'"'+(v?' data-v="'+esc(v)+'"':"")+' aria-label="'+esc(name+(desc?"，"+desc:""))+'">'+
+  '<span class="set-icon">'+icon(iconId,20)+'</span>'+
+  '<span class="smeta"><span class="sname'+(danger?" danger-text":"")+'" style="display:block">'+esc(name)+'</span>'+
+  (desc?'<span class="sdesc" style="display:block">'+esc(desc)+'</span>':"")+'</span>'+
+  (valueHTML||"")+icon("i-chev-r",19)+'</button>';
+}
+function renderSettings(){
+ var lockTitle=S.lockMode==="chapter"?("《"+book().title+"》 · "+chapterName()):currentSentence();
+ var theme=themeOf(S.theme),isAdmin=S.role==="admin";
+ $("#settingsBody").innerHTML=
+ /* 账号卡：角色徽标随演示角色变化，管理后台入口只对管理员渲染（成员完全看不到） */
+ '<div class="set-group"><div class="account-card">'+
+  '<span class="account-avatar" aria-hidden="true">无</span>'+
+  '<div class="account-meta"><div class="account-name">无为<span class="role-badge'+(isAdmin?"":" member")+'">'+(isAdmin?"管理员":"成员")+'</span></div>'+
+  '<div class="account-user">@wuwei · 私有书架账号</div></div></div></div>'+
+ '<div class="set-title">外观</div>'+
+ '<div class="set-group">'+
+  setLinkHTML("open-color","i-palette","配色","与阅读器同一套方案，改动同步整个 App",
+   '<span class="set-value"><span class="tn-dot" style="background:'+theme.accent+'"></span>'+esc(theme.name)+'</span>')+
+ '</div>'+
+ '<div class="set-title">阅读</div>'+
+ '<div class="set-group">'+
+  '<div class="set-row"><div class="smeta"><div class="sname">阅读字号</div><div class="sdesc">与书内「排版」同一状态，上限放开</div></div>'+
+   '<input type="range" id="fontRange" min="16" max="26" step="1" value="'+S.fontSize+'" aria-label="阅读字号">'+
+   '<b id="fontRangeVal" style="font-variant-numeric:tabular-nums;min-width:52px;text-align:right">'+S.fontSize+' px</b></div>'+
+  '<div class="set-row"><div class="smeta"><div class="sname">听书高亮</div><div class="sdesc">逐词高亮最费眼，建议句或段</div></div>'+
+   segHTML("highlight",[["sentence","整句"],["para","整段"],["off","关闭"]],S.highlight)+'</div>'+
+ '</div>'+
+ '<div class="set-title">听书</div>'+
+ '<div class="set-group">'+
+  '<div class="set-row"><div class="smeta"><div class="sname">锁屏标题</div><div class="sdesc">逐句会不断刷新锁屏，也泄露正文</div></div>'+
+   segHTML("lockMode",[["chapter","章节"],["sentence","逐句"]],S.lockMode)+'</div>'+
+  setLinkHTML("voice-preview-open","i-voice","音色试听","仅试听，不更改朗读音色；试听会消耗用量")+
+ '</div>'+
+ '<div class="lock-preview"><div class="lp-tag">锁屏预览</div><div class="lp-title">'+esc(lockTitle)+'</div>'+
+ '<div class="lp-sub">私有书架 · '+esc(S.voice)+' · '+S.speed.toFixed(2).replace(/0$/,"")+'x</div></div>'+
+ '<div class="set-title">书架服务</div>'+
+ '<div class="set-group">'+
+  '<div class="set-row"><span class="set-icon">'+icon("i-server",20)+'</span>'+
+   '<div class="smeta"><div class="sname">连接与诊断</div><div class="sdesc">已连接服务器 · API 正常 · TTS 供应商可用</div></div>'+
+   '<span class="status-dot" aria-label="已连接"></span></div>'+
+  '<details class="tech"><summary><span class="smeta">技术信息</span>'+icon("i-chev-r",19)+'</summary>'+
+   '<div class="tech-body">后台地址 <b>与当前站点同源</b><br>API 状态 <b>正常</b><br>TTS 供应商 <b>Qwen TTS / Azure Speech / Fish Audio / Speechify</b><br>凭据只存在服务端，客户端不保存</div></details>'+
+  setLinkHTML("install","i-install","添加到主屏幕","像原生 App 一样全屏打开，Dock 与安全区自动适配")+
+ '</div>'+
+ (isAdmin?
+  '<div class="set-title">管理</div>'+
+  '<div class="set-group">'+
+   setLinkHTML("admin-open","i-shield","管理后台","书库、任务、成员与服务配置")+
+  '</div>':"")+
+ '<div class="set-group">'+
+  setLinkHTML("about-open","i-info","关于私有书架","这是什么、开源库与许可证、开发背景")+
+ '</div>'+
+ '<div class="set-group">'+
+  setLinkHTML("logout","i-logout","退出登录","退出后将停止当前朗读",null,true)+
+ '</div>';
+ var fr=$("#fontRange");
+ fr.addEventListener("input",function(e){
+  S.fontSize=parseInt(e.target.value,10);
+  $("#fontRangeVal").textContent=S.fontSize+" px";renderReader();
+ });
+}
+/* 管理后台概览：真实模块列表，原型只做概览层 */
+var ADMIN_MODULES=[
+ ["i-book","书库管理","书籍、章节与元数据"],
+ ["i-upload","导入书籍","把自有或已授权的书放进书架"],
+ ["i-people","角色配音","人物分析与每个角色的默认音色"],
+ ["i-shield","成员与权限","账号、角色与 all / age / allowlist 访问策略"],
+ ["i-voice","TTS 供应商与用量","供应商配置、凭据与用量统计"],
+ ["i-task","任务中心","导入、分析与合成任务的状态"],
+ ["i-audit","审计","后台操作与用量记录"]
+];
+function renderAdmin(){
+ $("#adminBody").innerHTML=
+  '<div class="admin-summary"><div class="as-title"><span class="status-dot"></span>服务运行中</div>'+
+  '<p>书库共 '+BOOKS.length+' 本 · API 正常 · TTS 供应商可用。以下模块为后台真实入口，原型只展示概览层。</p></div>'+
+  '<div class="set-group">'+ADMIN_MODULES.map(function(m){
+   return setLinkHTML("admin-module",m[0],m[1],m[2],null,false,m[1]);
+  }).join("")+'</div>';
+}
+
+/* ---------- 根视图：Tab Dock + 播放器形态状态机 ---------- */
+/* 底栏随作用域：首页三项（书架 / 继续 / 设置），书内五项（目录 / 人物 / 配色 / 排版 / 听书）。
+   详情、阅读器、人物页都算书内，书内绝不切回首页底栏；只有明确退出这本书才恢复首页三项 */
+var TABS=[["shelf","i-book","书架"],["reader","i-continue","继续"],["settings","i-gear","设置"]];
+function inBookScope(view){
+ view=view||S.view;
+ return view==="detail"||view==="reader"||view==="people";
+}
+/* 当前作用域是哪本书：详情看 detailBook、人物看 peopleBook、阅读器看正在读/听的 book */
+function scopeBookId(){
+ if(S.view==="detail")return S.detailBook;
+ if(S.view==="people")return S.peopleBook;
+ return S.book;
+}
+function scopeBook(){return BOOKS[scopeBookId()]}
+function activeTab(){return (S.view==="about"||S.view==="admin")?"settings":S.view}
+function tabsHTML(cls){
+ return TABS.map(function(t){
+  return '<button class="'+cls+(activeTab()===t[0]?" on":"")+'" data-act="tab" data-v="'+t[0]+'" aria-label="'+t[2]+'">'+icon(t[1],23)+t[2]+'</button>';
+ }).join("");
+}
+/* 书内五项在详情/阅读器/人物页共用同一条底栏：人物页高亮「人物」，详情不选中人物，
+   目录/配色/排版打开对应面板时高亮，听书只在作用域书正在播放时显示暂停 */
+var toolsSig="";
+function bookToolsHTML(){
+ var sb=scopeBook();
+ var playingScope=S.playing&&!S.stopped&&sb.id===S.book;
+ var tools=[
+  ["toc","i-list","目录"],["people","i-people","人物"],["color","i-palette","配色"],
+  ["layout","i-type","排版"],["listen","i-head",playingScope?"暂停":"听书"]
+ ];
+ return '<div class="tabrow book-tools" id="bookTools" aria-label="书内工具栏，《'+esc(sb.title)+'》">'+tools.map(function(t){
+  var on=(t[0]==="people"&&S.view==="people")||S.panel===t[0]||(t[0]==="listen"&&playingScope);
+  var dot=t[0]==="color"?'<span class="cur-dot" style="background:'+themeOf(S.theme).accent+'"></span>':"";
+  var label=t[0]==="color"?"配色，当前"+themeOf(S.theme).name
+   :t[0]==="people"?"《"+sb.title+"》人物"
+   :t[0]==="listen"?(playingScope?"暂停":"听《"+sb.title+"》"):t[2];
+  var current=(t[0]==="people"&&S.view==="people")?' aria-current="page"':"";
+  return '<button data-act="tool" data-v="'+t[0]+'" class="tab'+(on?" on":"")+'" aria-label="'+esc(label)+'"'+current+'>'+dot+icon(t[1],23)+t[2]+'</button>';
+ }).join("")+'</div>';
+}
+function updateBookTools(force){
+ if(!inBookScope())return;
+ var sig=S.view+"|"+scopeBookId()+"|"+S.book+"|"+(S.panel||"")+"|"+(S.playing&&!S.stopped)+"|"+S.theme;
+ if(!force&&sig===toolsSig&&$("#bookTools"))return;
+ toolsSig=sig;
+ tabDock.innerHTML=bookToolsHTML();
+}
+var RING_C=2*Math.PI*25;
+function updatePlayerUI(){
+ var b=book();
+ $("#morphExpanded").innerHTML=
+  '<div class="mini"><div class="mini-meta">'+
+  '<button class="mini-cover-btn" data-act="goto-text" aria-label="点封面回到阅读位置，《'+esc(b.title)+'》'+esc(chapterName())+'">'+coverHTML(b,"sm")+'</button>'+
+  '<button class="mini-title-btn" data-act="expand" aria-label="展开播放器，《'+esc(b.title)+'》">'+
+   '<span class="mtitle" style="display:block">'+esc(b.title)+'</span>'+
+   '<span class="msub" style="display:block"><span data-status>'+esc(statusText())+'</span></span></button></div>'+
+  '<button class="mini-btn" data-act="next-sent" aria-label="下一句">'+icon("i-next",23)+'</button>'+
+  '<button class="mini-btn main" data-act="play-toggle" aria-label="'+(S.playing&&!S.stopped?"暂停":"播放")+'">'+playIcon(23)+'</button>'+
+  '<button class="collapse-btn'+(S.learnedCollapse?"":" guide-pulse")+'" data-act="collapse-player" aria-label="收起播放器到右边缘">'+icon("i-chevrons-r",20)+'</button></div>';
+ /* 半球/浮动球只有一个按钮：圆 + 同心进度环 + 图标 */
+ $("#morphCompact").innerHTML=
+  '<button class="compact-btn" data-act="compact-pause" style="background:'+b.grad+'" aria-label="'+(S.playing&&!S.stopped?"暂停":"播放")+'，拖到底部展开播放器">'+
+  '<svg class="ring" viewBox="0 0 56 56"><circle class="ring-bg" cx="28" cy="28" r="25"/><circle class="ring-fg" data-ring cx="28" cy="28" r="25" stroke-dasharray="'+RING_C+'" stroke-dashoffset="'+(RING_C*(1-S.progress/100))+'"/></svg>'+
+  '<span class="compact-icon">'+playIcon(20)+'</span></button>';
+ screen.classList.toggle("playing",S.playing&&!S.stopped);
+}
+function iconShiftFor(x){
+ var W=screen.clientWidth;
+ if(x<0)return Math.min(12,-x/2);
+ var clip=x+56-W;
+ return clip>0?-Math.min(12,clip/2):0;
+}
+function setForm(form){
+ S.form=form;
+ var keep=player.classList.contains("dragging")?" dragging":player.classList.contains("gliding")?" gliding":"";
+ player.className="player state-"+form+(form==="collapsed"&&S.side==="left"?" side-left":"")+keep;
+ player.style.width="";player.style.height="";player.style.borderRadius="";
+ if(form==="collapsed"){
+  var W=screen.clientWidth,H=screen.clientHeight;
+  var x=S.side==="left"?-24:W-32;
+  var y=S.edgeY===null?H-74-68:S.edgeY;
+  player.style.left=x+"px";player.style.top=y+"px";
+  player.style.setProperty("--icon-shift",iconShiftFor(x)+"px");
+ }else if(form==="ball"){
+  if(S.ballX===null){S.ballX=screen.clientWidth-84;S.ballY=Math.round(screen.clientHeight*0.6)}
+  player.style.left=S.ballX+"px";player.style.top=S.ballY+"px";
+  player.style.setProperty("--icon-shift",iconShiftFor(S.ballX)+"px");
+ }else{
+  player.style.left="";player.style.top="";
+  player.style.setProperty("--icon-shift","0px");
+ }
+ screen.dataset.form=form;
+ $$("[data-form-chip]").forEach(function(c){c.classList.toggle("on",c.dataset.formChip===form)});
+}
+function renderDock(){
+ if(inBookScope()){updateBookTools(true)}
+ else{toolsSig="";tabDock.innerHTML='<div class="tabrow">'+tabsHTML("tab")+'</div>'}
+ updatePlayerUI();
+ setForm(S.form);
+}
+var hintTimer=null;
+function hideHint(){clearTimeout(hintTimer);$("#hintBubble").classList.remove("show")}
+function showHint(form){
+ if(S.hintSeen[form])return;
+ S.hintSeen[form]=true;
+ var hb=$("#hintBubble");
+ hb.innerHTML=form==="collapsed"
+  ?"点按暂停 · 拖到底部回播放器<br>拖出来是浮动球，靠边变半球"
+  :"点按暂停 · 拖到底部回播放器<br>靠边自动变半球";
+ clearTimeout(hintTimer);
+ /* 等 morph 落定后再按播放器实际位置放气泡 */
+ setTimeout(function(){
+  var r=screen.getBoundingClientRect(),pr=player.getBoundingClientRect();
+  var x=pr.left-r.left,y=pr.top-r.top;
+  hb.style.right="auto";hb.style.bottom="auto";
+  hb.style.left=Math.min(Math.max(10,x-160),r.width-226)+"px";
+  hb.style.top=(y>150?y-62:y+66)+"px";
+  hb.classList.add("show");
+ },500);
+ hintTimer=setTimeout(hideHint,4800);
+}
+function startPlayback(){
+ clearTimeout(sinkTimer);player.classList.remove("sinking");
+ S.stopped=false;S.playing=true;
+ if(S.form==="hidden"){setForm("expanded");
+  if(!S.risenOnce){S.risenOnce=true;setTimeout(function(){toast("点右侧 » 图标，可收成右边缘半球")},650);}
+ }
+ refreshAll();
+}
+function pauseToggle(){
+ if(S.stopped||S.form==="hidden"){startPlayback();return}
+ S.playing=!S.playing;refreshAll();
+}
+/* 书内底栏「听书」：作用域书就是当前书则开始/暂停；是另一本书则切到这本书开始听，不跳页 */
+function listenScope(){
+ var id=scopeBookId();
+ if(id!==S.book){
+  S.book=id;S.page=0;S.sentIdx=0;
+  startPlayback();toast("开始听《"+book().title+"》");
+ }else pauseToggle();
+}
+function collapsePlayer(fromUser){
+ if(S.form!=="expanded")return;
+ if(fromUser)S.learnedCollapse=true;
+ $("#toast").classList.remove("show");
+ S.side="right";S.edgeY=null;
+ setForm("collapsed");showHint("collapsed");
+}
+function expandPlayer(){
+ if(S.form!=="collapsed"&&S.form!=="ball")return;
+ hideHint();hideDockPreview();
+ setForm("expanded");
+}
+var sinkTimer=null;
+function stopPlayback(){
+ S.stopped=true;S.playing=false;closeSheet();hideHint();
+ renderShelf();renderSettings();
+ if(S.form==="hidden"){refreshAll();return}
+ player.classList.add("sinking");
+ screen.dataset.form="hidden";
+ clearTimeout(sinkTimer);
+ sinkTimer=setTimeout(function(){
+  player.classList.remove("sinking");
+  setForm("hidden");updatePlayerUI();
+ },500);
+ toast("已停止 · 进度保留在 "+chapterName());
+}
+
+/* ----- 浮动球手势：点按只暂停 / 拖到底部回 Dock / 拖出成球 / 靠边吸附成半球 ----- */
+var suppressClickUntil=0,demoToken=0,glideRaf=null;
+function cancelDemo(){demoToken++}
+/* 拖近底部：Dock 区域高亮预告 + 小球被吸住的轻微形变；球心到达 Tab 顶边即松手融合 */
+function updateDockPreview(y){
+ var pv=$("#dockPreview"),center=y+28,tabTop=screen.clientHeight-74;
+ var show=center>=tabTop-32,armed=center>=tabTop;
+ pv.classList.toggle("show",show);
+ pv.classList.toggle("armed",armed);
+ if(show){
+  var t=Math.min(1,Math.max(0,(center-(tabTop-32))/32));
+  player.style.transform="scale("+(1+0.16*t).toFixed(3)+","+(1-0.08*t).toFixed(3)+")";
+ }else player.style.transform="";
+ return armed;
+}
+function hideDockPreview(){
+ var pv=$("#dockPreview");
+ if(pv)pv.classList.remove("show","armed");
+ player.style.transform="";
+}
+(function(){
+ var drag=null;
+ var BALL=56,EXPOSED=32,SNAP=20;
+ function clampY(y){return Math.min(Math.max(56,y),screen.clientHeight-BALL-6)}
+ function clampYAbove(y){return Math.min(Math.max(56,y),screen.clientHeight-74-BALL-6)}
+ function clampX(x){return Math.min(Math.max(-(BALL-EXPOSED),x),screen.clientWidth-EXPOSED)}
+ function place(x,y){
+  player.style.left=x+"px";player.style.top=y+"px";
+  player.style.setProperty("--icon-shift",iconShiftFor(x)+"px");
+ }
+ function snapEdge(side,y){
+  hideDockPreview();
+  S.side=side;S.edgeY=clampYAbove(y);
+  player.classList.remove("dragging","gliding");
+  setForm("collapsed");
+ }
+ function settleBall(x,y,vx,vy){
+  x=Math.min(Math.max(6,x),screen.clientWidth-BALL-6);y=clampYAbove(y);
+  S.ballX=x;S.ballY=y;
+  player.classList.remove("dragging");
+  setForm("ball");place(x,y);
+  showHint("ball");
+  /* 松手惯性：滑行衰减，撞到边缘就吸附成半球 */
+  if(Math.hypot(vx,vy)<0.22)return;
+  player.classList.add("gliding");
+  var last=performance.now();
+  function step(now){
+   var dt=Math.min(32,now-last);last=now;
+   x+=vx*dt;y+=vy*dt;
+   var decay=Math.pow(0.94,dt/16);vx*=decay;vy*=decay;
+   if(vy>0&&y+28>=screen.clientHeight-74){glideRaf=null;player.classList.remove("gliding");expandPlayer();return}
+   y=clampYAbove(y);updateDockPreview(y);
+   if(x<SNAP&&vx<0){glideRaf=null;snapEdge("left",y);return}
+   if(x>screen.clientWidth-BALL-SNAP&&vx>0){glideRaf=null;snapEdge("right",y);return}
+   x=Math.min(Math.max(6,x),screen.clientWidth-BALL-6);
+   S.ballX=x;S.ballY=y;place(x,y);
+   if(Math.hypot(vx,vy)>0.03){glideRaf=requestAnimationFrame(step)}
+   else{glideRaf=null;player.classList.remove("gliding");hideDockPreview();setForm("ball")}
+  }
+  glideRaf=requestAnimationFrame(step);
+ }
+ player.addEventListener("pointerdown",function(e){
+  cancelDemo();
+  if(S.form==="hidden")return;
+  if(glideRaf){cancelAnimationFrame(glideRaf);glideRaf=null;player.classList.remove("gliding")}
+  var r=screen.getBoundingClientRect(),pr=player.getBoundingClientRect();
+  if(S.form==="expanded"){
+   if(!e.target.closest(".mini-meta"))return;
+   drag={mode:"swipe",sx:e.clientX,sy:e.clientY,dx:0,w:r.width,moved:false};
+  }else{
+   drag={mode:"compact",form:S.form,side:S.side,sx:e.clientX,sy:e.clientY,t0:performance.now(),
+     ox:pr.left-r.left,oy:pr.top-r.top,x:pr.left-r.left,y:pr.top-r.top,moved:false,
+     samples:[{t:performance.now(),x:pr.left-r.left,y:pr.top-r.top}]};
+  }
+  try{player.setPointerCapture(e.pointerId)}catch(err){}
+ });
+ player.addEventListener("pointermove",function(e){
+  if(!drag)return;
+  var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(drag.mode==="swipe"){
+   if(dx>6&&Math.abs(dx)>Math.abs(dy)){
+    drag.moved=true;drag.dx=dx;
+    player.classList.add("dragging");
+    player.style.left=dx+"px";player.style.width=(drag.w-dx)+"px";
+    player.style.borderRadius="30px 0 0 30px";
+    $("#morphExpanded").style.opacity=Math.max(0,1-dx/190);
+   }
+   return;
+  }
+  if(!drag.moved&&Math.hypot(dx,dy)<=7)return;
+  if(!drag.moved){drag.moved=true;hideHint();player.classList.add("dragging")}
+  /* 同一个圆跟手移动：离开边缘自然完整露出，贴近边缘自然被裁成半球 */
+  drag.x=clampX(drag.ox+dx);drag.y=clampY(drag.oy+dy);
+  place(drag.x,drag.y);updateDockPreview(drag.y);
+  var now=performance.now();
+  drag.samples.push({t:now,x:drag.x,y:drag.y});
+  while(drag.samples.length>2&&now-drag.samples[0].t>110)drag.samples.shift();
+ });
+ function velocity(d){
+  var a=d.samples[0],b=d.samples[d.samples.length-1],dt=b.t-a.t;
+  if(dt<16)return{vx:0,vy:0};
+  var cap=function(v){return Math.max(-1.4,Math.min(1.4,v))};
+  return{vx:cap((b.x-a.x)/dt),vy:cap((b.y-a.y)/dt)};
+ }
+ function endDrag(e){
+  if(!drag)return;
+  var d=drag;drag=null;
+  if(d.mode==="swipe"){
+   player.classList.remove("dragging");
+   $("#morphExpanded").style.opacity="";
+   if(d.moved){
+    suppressClickUntil=Date.now()+400;
+    if(d.dx>72)collapsePlayer(true);
+    else setForm("expanded");
+   }
+   return;
+  }
+  suppressClickUntil=Date.now()+500;
+  if(!d.moved){pauseToggle();return} /* 点按只暂停/播放，绝不展开 */
+  var v=velocity(d);
+  var toDock=d.y+28>=screen.clientHeight-74;
+  hideDockPreview();
+  player.classList.remove("dragging");
+  if(toDock){expandPlayer();return} /* 拖到底部松手：融合回 Dock */
+  if(d.x<SNAP){snapEdge("left",d.y);return}
+  if(d.x>screen.clientWidth-BALL-SNAP){snapEdge("right",d.y);return}
+  settleBall(d.x,d.y,v.vx,v.vy);
+ }
+ player.addEventListener("pointerup",endDrag);
+ player.addEventListener("pointercancel",function(){
+  if(!drag)return;
+  var d=drag;drag=null;
+  player.classList.remove("dragging");
+  $("#morphExpanded").style.opacity="";
+  hideDockPreview();
+  setForm(S.form);
+ });
+})();
+
+screen.addEventListener("pointerdown",function(){cancelDemo()});
+/* ----- 动效演示：升起 → 半球 → 浮动球 → 靠边半球 → 展开 → 停止 ----- */
+function runDemo(){
+ var token=++demoToken;
+ closeSheet();closeVoiceSheet();hideHint();hideDockPreview();
+ if(glideRaf){cancelAnimationFrame(glideRaf);glideRaf=null}
+ if(S.form!=="hidden"){player.classList.remove("sinking","dragging","gliding");setForm("hidden");S.playing=false;S.stopped=true;refreshAll()}
+ var steps=[
+  [350,function(){startPlayback();toast("① 升起 · 圆角长成，与 Tab 融合")}],
+  [1500,function(){collapsePlayer(false);toast("② 收拢成右边缘小半球 · 点按只暂停")}],
+  [1600,function(){
+    hideHint();
+    S.ballX=Math.round(screen.clientWidth*0.52);S.ballY=Math.round(screen.clientHeight*0.58);
+    setForm("ball");showHint("ball");
+    toast("③ 拖出来是浮动球 · 中间是完整圆球");
+   }],
+  [1700,function(){
+    hideHint();S.side="left";S.edgeY=Math.round(screen.clientHeight*0.42);
+    setForm("collapsed");
+    toast("④ 靠到左边缘 · 自动吸附成半球");
+   }],
+  [1500,function(){
+    S.ballX=Math.round(screen.clientWidth/2)-28;S.ballY=screen.clientHeight-100;
+    setForm("ball");updateDockPreview(S.ballY);
+    toast("⑤ 拖到底部 · Dock 区域高亮预告");
+   }],
+  [950,function(){expandPlayer();toast("⑤ 松手融合 · 拉长成 Dock")}],
+  [1500,function(){stopPlayback();toast("⑥ 停止 · 下沉消失，圆角变直角")}],
+  [900,function(){toast("演示结束 · 点播放可自己试")}]
+ ];
+ var delay=0;
+ steps.forEach(function(st){
+  delay+=st[0];
+  setTimeout(function(){if(token===demoToken)st[1]()},delay);
+ });
+}
+
+/* ---------- 展开播放器 ---------- */
+function renderSheet(){
+ var b=book();
+ $("#sheetBody").innerHTML=
+  '<button class="sheet-cover-btn" data-act="goto-text" aria-label="回到阅读位置，《'+esc(b.title)+'》'+esc(chapterName())+'，当前句">'+coverHTML(b,"xl")+'</button>'+
+  '<div class="sheet-cover-hint">点封面回到原文</div>'+
+  '<div class="sheet-title">'+esc(b.title)+'</div>'+
+  '<div class="sheet-ch">'+esc(chapterName())+' · '+esc(S.voice)+'</div>'+
+  '<div class="sheet-sent" data-sent>「'+esc(currentSentence())+'」</div>'+
+  '<div class="sheet-prog"><input type="range" id="sheetRange" min="0" max="100" step="0.5" value="'+S.progress+'" aria-label="播放进度">'+
+  '<div class="prow"><span data-elapsed>'+fmt(elapsed())+'</span><span>本章共 '+fmt(TOTAL_SEC)+'</span><span data-remain>-'+fmt(remain())+'</span></div></div>'+
+  '<div class="sheet-ctl">'+
+   '<button class="side" data-act="prev-sent" aria-label="上一句">'+icon("i-prev",30)+'</button>'+
+   '<button class="big" data-act="play-toggle" aria-label="'+(S.playing&&!S.stopped?"暂停":"播放")+'">'+playIcon(34)+'</button>'+
+   '<button class="side" data-act="next-sent" aria-label="下一句">'+icon("i-next",30)+'</button></div>'+
+  '<div class="sheet-chips">'+
+   '<button class="chip" data-act="speed">倍速 <b>'+S.speed.toFixed(2).replace(/0$/,"")+'x</b></button>'+
+   '<button class="chip" data-act="timer">'+icon("i-moon",17)+'定时 <b>'+esc(S.timer)+'</b></button>'+
+   '<button class="chip" data-act="voice-entry" aria-label="音色，打开《'+esc(b.title)+'》人物页为角色更换">'+icon("i-voice",17)+'音色 <b>《'+esc(b.title)+'》人物</b></button>'+
+   '<button class="chip danger" data-act="stop">'+icon("i-stop",15)+'停止</button></div>'+
+  '<p class="sheet-note">点封面回到正在听的原文；下拉把手或点遮罩收起，播放器回到与 Tab 融合的位置；点「停止」它会下沉消失。</p>';
+ var r=$("#sheetRange");
+ r.addEventListener("input",function(e){S.progress=parseFloat(e.target.value);updateProgressUI()});
+}
+function openSheet(){S.sheetOpen=true;renderSheet();$("#sheetWrap").classList.add("open");$("#sheetWrap").setAttribute("aria-hidden","false")}
+function closeSheet(){S.sheetOpen=false;$("#sheetWrap").classList.remove("open");$("#sheetWrap").setAttribute("aria-hidden","true")}
+
+/* sheet 下拉收起 */
+(function(){
+ var handle=$("#sheetHandle"),sheet=$("#sheet"),startY=null,dy=0,moved=false;
+ handle.addEventListener("pointerdown",function(e){startY=e.clientY;dy=0;moved=false;sheet.classList.add("dragging");handle.setPointerCapture(e.pointerId)});
+ handle.addEventListener("pointermove",function(e){
+  if(startY===null)return; dy=Math.max(0,e.clientY-startY); if(dy>4)moved=true;
+  sheet.style.transform="translateY("+dy+"px)";
+ });
+ function end(){
+  if(startY===null)return; startY=null; sheet.classList.remove("dragging"); sheet.style.transform="";
+  if(dy>90||!moved) closeSheet();
+ }
+ handle.addEventListener("pointerup",end);
+ handle.addEventListener("pointercancel",end);
+})();
+
+/* ---------- 视图切换 ---------- */
+/* 打开某本书的人物页，并记住返回去向（详情 / 阅读器原位置 / 打开播放器前的位置）；人物页仍是书内作用域，底栏保持书内五项并高亮人物 */
+function openPeople(bookId,from){
+ S.peopleBook=bookId;S.peopleReturn=from;S.peopleReturnDetail=S.detailBook;
+ S.panel=null;if(from==="reader")S.chrome=true;
+ setView("people");
+}
+function setView(v){
+ /* 底栏内容由作用域决定：只有首页↔书内切换时才 morph 底栏内容，
+    书内换页（详情↔人物↔阅读器）底栏原地不动、只更新高亮，绝不切回首页三项 */
+ var dockSwap=inBookScope(S.view)!==inBookScope(v);
+ var oldDockHTML=dockSwap?tabDock.innerHTML:null;
+ var oldDockHidden=screen.classList.contains("chrome-hidden");
+ if(v!==S.view)S.panel=null;
+ S.view=v;
+ screen.dataset.view=v;
+ screen.classList.toggle("chrome-hidden",v==="reader"&&!S.chrome);
+ $$(".view").forEach(function(el){el.classList.toggle("active",el.id==="view-"+v)});
+ if(v==="reader"){$("#view-reader").classList.toggle("chrome-hidden",!S.chrome);renderReader()}
+ if(v!=="people")closeVoiceSheet();
+ if(v==="shelf")renderShelf();
+ if(v==="detail")renderDetail();
+ if(v==="people"){renderPeople();$("#view-people").scrollTop=0}
+ if(v==="settings")renderSettings();
+ if(v==="admin")renderAdmin();
+ if(v!=="reader")renderPanel();
+ renderDock();
+ /* 进出书只换 Tab Bar 的内容：旧内容上移淡出、新内容上移淡入，
+    容器/高度/材质不动，播放器位置不变（沉浸态旧内容本就隐藏，不做 ghost） */
+ if(dockSwap){
+  tabDock.classList.remove("swap");void tabDock.offsetWidth;tabDock.classList.add("swap");
+  if(oldDockHTML&&!oldDockHidden){
+   var ghost=document.createElement("div");
+   ghost.className="dock-ghost";ghost.setAttribute("aria-hidden","true");
+   ghost.innerHTML=oldDockHTML;
+   var dup=ghost.querySelector("[id]");if(dup)dup.removeAttribute("id");
+   $$("button",ghost).forEach(function(b){b.tabIndex=-1});
+   tabDock.appendChild(ghost);
+   setTimeout(function(){if(ghost.parentNode)ghost.parentNode.removeChild(ghost)},360);
+  }
+  setTimeout(function(){tabDock.classList.remove("swap")},360);
+ }
+}
+function toggleChrome(){
+ S.chrome=!S.chrome;if(!S.chrome)S.panel=null;
+ $("#view-reader").classList.toggle("chrome-hidden",!S.chrome);
+ screen.classList.toggle("chrome-hidden",!S.chrome);
+ renderReader();
+}
+function pageTurn(dir){
+ if(dir>0){
+  if(S.page<PAGES.length-1){S.page++;S.sentIdx=0;renderReader()}
+  else toast("已经是本章最后一页");
+ }else{
+  if(S.page>0){S.page--;S.sentIdx=0;renderReader()}
+  else toast("已经是本章第一页");
+ }
+}
+function refreshAll(){renderShelf();renderReader();renderPeople();renderSettings();renderAdmin();renderDock();if(S.sheetOpen)renderSheet()}
+/* 点封面（展开播放器大封面 / 播放条小封面）回到当前播放这本书的阅读位置：
+   关闭展开层、进阅读器当前章节当前句并滚动到该句，播放不中断、Dock 位置不变，底栏为书内五项 */
+function gotoReadingPosition(){
+ closeSheet();closeVoiceSheet();
+ S.detailBook=S.book;S.panel=null;S.chrome=true;
+ setView("reader");
+ requestAnimationFrame(function(){
+  var rs=$("#readerScroll"),el=$('#readerScroll [data-sent-idx="'+S.sentIdx+'"]');
+  if(!el)return;
+  /* 只滚阅读器内部，不带动外层页面 */
+  var top=rs.scrollTop+(el.getBoundingClientRect().top-rs.getBoundingClientRect().top)-rs.clientHeight/2+el.offsetHeight/2;
+  rs.scrollTo({top:Math.max(0,top),behavior:"smooth"});
+ });
+ toast("已回到正在听的这一句");
+}
+
+/* ---------- 播放模拟 ---------- */
+function updateProgressUI(){
+ $$("[data-prog]").forEach(function(el){el.style.width=S.progress+"%"});
+ $$("[data-remain]").forEach(function(el){el.textContent=(el.closest(".sheet-prog")?"-":"")+fmt(remain())});
+ $$("[data-elapsed]").forEach(function(el){el.textContent=fmt(elapsed())});
+
+ $$("[data-status]").forEach(function(el){el.textContent=statusText()});
+ $$("[data-prog-pct]").forEach(function(el){el.textContent=Math.round(S.progress)+"%" });
+ $$("[data-ring]").forEach(function(el){el.style.strokeDashoffset=RING_C*(1-S.progress/100)});
+ var sr=$("#sheetRange"); if(sr&&document.activeElement!==sr)sr.value=S.progress;
+ var pr=$("#progRange"); if(pr&&document.activeElement!==pr)pr.value=S.progress;
+ var pi=$("#pageInd"); if(pi)pi.textContent=(S.page+1)+" / "+PAGES.length;
+}
+function stepSentence(dir){
+ var total=flatSentences().length;
+ S.sentIdx+=dir;
+ if(S.sentIdx>=total){
+  if(S.page<PAGES.length-1){S.page++;S.sentIdx=0}
+  else{S.sentIdx=total-1;if(dir>0)toast("已经是本章最后一句")}
+ }else if(S.sentIdx<0){
+  if(S.page>0){S.page--;S.sentIdx=flatSentences().length-1}
+  else S.sentIdx=0;
+ }
+ renderReader();
+ var ss=$("[data-sent]"); if(ss)ss.textContent="「"+currentSentence()+"」";
+ if(S.lockMode==="sentence")renderSettings();
+}
+setInterval(function(){
+ if(!S.playing||S.stopped)return;
+ S.progress=Math.min(100,S.progress+0.09*S.speed);
+ S.tick++;
+ if(S.tick%7===0)stepSentence(1);
+ updateProgressUI();
+ if(S.progress>=100){S.playing=false;toast("本章听完了");refreshAll()}
+},650);
+
+/* ---------- 全局点击 ---------- */
+document.addEventListener("click",function(e){
+ if(Date.now()<suppressClickUntil&&e.target.closest("#player"))return;
+ var el=e.target.closest("[data-act]"); if(!el)return;
+ var act=el.dataset.act,v=el.dataset.v;
+ if(act==="demo"){runDemo()}
+ else if(act==="collapse-player"){collapsePlayer(true)}
+ else if(act==="compact-pause"){pauseToggle()}
+ else if(act==="tab"){S.panel=null;setView(v)}
+ else if(act==="open-book"){
+  S.book=parseInt(v,10);S.page=0;S.sentIdx=0;S.panel=null;S.chrome=true;setView("reader");
+ }
+ else if(act==="listen-book"){
+  S.book=parseInt(v,10);S.page=0;S.sentIdx=0;startPlayback();toast("开始听《"+book().title+"》");
+ }
+ else if(act==="detail"){S.detailBook=parseInt(v,10);setView("detail")}
+ else if(act==="people-open"){openPeople(parseInt(v,10),"detail")}
+ else if(act==="people-back"){
+  if(S.peopleReturn==="detail"){S.detailBook=S.peopleReturnDetail;setView("detail")}
+  else if(S.peopleReturn==="reader"){S.chrome=true;setView("reader")}
+  else setView(S.peopleReturn);
+ }
+ else if(act==="chapter"){
+  /* 目录面板/详情目录点章节才进阅读器，并把作用域书设为当前书（不串书） */
+  if(inBookScope()){S.book=scopeBookId();S.detailBook=S.book}
+  S.chapter=parseInt(v,10);S.page=0;S.sentIdx=0;S.progress=2;S.panel=null;S.chrome=true;
+  setView("reader");startPlayback();toast("跳到"+chapterName());
+ }
+ else if(act==="play-toggle"){pauseToggle()}
+ else if(act==="next-sent"){stepSentence(1);S.progress=Math.min(100,S.progress+1.2);updateProgressUI()}
+ else if(act==="prev-sent"){stepSentence(-1);S.progress=Math.max(0,S.progress-1.2);updateProgressUI()}
+ else if(act==="expand"){openSheet()}
+ else if(act==="close-sheet"){closeSheet()}
+ else if(act==="stop"){stopPlayback()}
+ else if(act==="speed"){
+  S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];renderSheet();renderSettings();
+ }
+ else if(act==="timer"){
+  S.timer=TIMERS[(TIMERS.indexOf(S.timer)+1)%TIMERS.length];renderSheet();
+  toast(S.timer==="关闭"?"睡眠定时已关闭":"睡眠定时："+S.timer);
+ }
+ else if(act==="voice-entry"){
+  /* 音色属于当前播放这本书：打开它的书内人物页，返回回到打开播放器前的位置 */
+  closeSheet();
+  if(S.view==="people"&&S.peopleBook===S.book){toast("点人物卡上的音色行，为角色更换音色")}
+  else{
+   if(S.view==="people"||S.view==="detail")S.detailBook=S.book;
+   openPeople(S.book,(S.view==="people"||S.view==="detail")?"detail":S.view);
+   toast("《"+book().title+"》人物 · 点音色行为角色更换");
+  }
+ }
+ else if(act==="voice-open"){openVoiceSheet(parseInt(v,10))}
+ else if(act==="voice-close"){closeVoiceSheet()}
+ else if(act==="voice-restore"){
+  var rc=CHARS[S.voiceChar];
+  if(rc){var hadDefault=rc.defaultVoice!==null;rc.tempVoice=null;renderPeople();renderVoiceSheet(true);toast(hadDefault?rc.name+"已恢复后端默认音色":rc.name+"已撤销选择，回到待分配")}
+ }
+ else if(act==="voice-preview"){
+  var pid=parseInt(v,10);
+  S.previewVoice=(S.previewVoice===pid)?null:pid;
+  renderVoiceSheet(true);
+ }
+ else if(act==="voice-pick"){
+  var pc=CHARS[S.voiceChar],pv=voiceById(parseInt(v,10));
+  if(pc&&pv){
+   if(pv.id===currentVoiceId(pc)){closeVoiceSheet();toast(pc.name+"已在使用「"+pv.name+"」")}
+   else if(pv.id===pc.defaultVoice){
+    pc.tempVoice=null;closeVoiceSheet();renderPeople();
+    toast(pc.name+"已恢复后端默认「"+pv.name+"」");
+   }else{
+    pc.tempVoice=pv.id;closeVoiceSheet();renderPeople();
+    toast(pc.name+" → "+pv.name+" · 临时更换，即时合成");
+   }
+  }
+ }
+ else if(act==="filter-open"){openFilterSheet()}
+ else if(act==="filter-close"){closeFilterSheet()}
+ else if(act==="filter-chip"){
+  if(S.filterDraft){S.filterDraft[el.dataset.k]=v||null;renderFilterSheet(true)}
+ }
+ else if(act==="filter-reset"){
+  if(S.filterDraft){S.filterDraft={lang:null,provider:null,gender:null,type:null};renderFilterSheet(true)}
+ }
+ else if(act==="filter-confirm"){
+  if(S.filterDraft){
+   S.voiceFilters=S.filterDraft;S.filterDraft=null;
+   var fw=$("#filterWrap");fw.classList.remove("open");fw.setAttribute("aria-hidden","true");
+   renderVoiceSheet();
+  }
+ }
+ else if(act==="filter-tag-remove"){
+  S.voiceFilters[el.dataset.k]=null;renderVoiceSheet();
+ }
+ else if(act==="filter-clear"){
+  S.voiceFilters={lang:null,provider:null,gender:null,type:null};renderVoiceSheet();
+ }
+ else if(act==="goto-text"){gotoReadingPosition()}
+ else if(act==="open-color"){
+  /* 设置与书内打开同一个配色 sheet、同一套 10 种方案与选中态 */
+  S.panel=(S.panel==="color")?null:"color";renderPanel();
+ }
+ else if(act==="voice-preview-open"){openVoicePreview()}
+ else if(act==="admin-open"){if(S.role==="admin")setView("admin")}
+ else if(act==="admin-module"){toast("「"+v+"」原型只做概览层")}
+ else if(act==="about-open"){setView("about")}
+ else if(act==="logout"){
+  var wasPlaying=S.playing&&!S.stopped;
+  if(S.form!=="hidden")stopPlayback();
+  toast(wasPlaying?"已退出登录 · 朗读已停止（原型演示）":"已退出登录（原型演示）");
+ }
+ else if(act==="role"){
+  /* 角色切换只在手机外演示区，App 设置里没有此开关；成员看不到管理后台入口 */
+  S.role=v;
+  $$("#roleSeg button").forEach(function(b){
+   var on=b.dataset.v===v;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);
+  });
+  if(v!=="admin"&&S.view==="admin")setView("settings");
+  else renderSettings();
+  toast(v==="admin"?"演示角色：管理员 · 设置里有管理后台入口":"演示角色：成员 · 管理后台入口已消失");
+ }
+ else if(act==="toggle-chrome"){toggleChrome()}
+ else if(act==="page-next"){pageTurn(1)}
+ else if(act==="page-prev"){pageTurn(-1)}
+ else if(act==="bookmark"){
+  S.bookmarked=!S.bookmarked;renderReader();
+  toast(S.bookmarked?"已加书签":"已移除书签");
+ }
+ else if(act==="tool"){
+  /* 书内五项在详情/阅读器/人物页原地执行，不先跳回首页或阅读器；
+     音色/筛选浮层开着时先收浮层再执行（听书除外，换音色时也能暂停） */
+  if(v!=="listen")closeVoiceSheet();
+  if(v==="listen"){listenScope()}
+  else if(v==="people"){
+   if(S.view==="people"){S.panel=null;renderPanel();updateBookTools(true)}
+   else openPeople(scopeBookId(),S.view==="reader"?"reader":"detail");
+  }
+  else{S.panel=(S.panel===v)?null:v;renderPanel();updateBookTools(true)}
+ }
+ else if(act==="theme-pick"){
+  /* 单一状态：点选立即整套联动整个 App（书架/详情/阅读器/人物/设置/播放器），
+     sheet 保持打开方便连续对比；设置行与书内圆点同步，另一处打开选中项一致 */
+  S.theme=v;screen.dataset.theme=v;renderSettings();renderReader();renderPanel();
+ }
+ else if(act==="close-color"){S.panel=null;renderPanel();updateBookTools(true)}
+ else if(act==="font"){
+  S.fontSize=Math.min(26,Math.max(16,S.fontSize+parseInt(v,10)));
+  renderReader();renderSettings();
+ }
+ else if(act==="seg"){
+  var k=el.dataset.k;S[k]=v;
+  renderSettings();renderReader();
+ }
+ else if(act==="install"){
+  toast("Safari 点分享 → 添加到主屏幕");
+ }
+});
+
+$("#searchInput").addEventListener("input",function(e){S.query=e.target.value;renderShelf()});
+
+/* 正文点按与滚动共存：轻点左右翻页、中央显隐顶栏与 Tab Bar 工具内容，拖动是滚动 */
+(function(){
+ var rs=$("#readerScroll"),start=null;
+ rs.addEventListener("pointerdown",function(e){start={x:e.clientX,y:e.clientY,t:Date.now()}});
+ rs.addEventListener("pointerup",function(e){
+  if(!start)return;
+  var moved=Math.hypot(e.clientX-start.x,e.clientY-start.y),dt=Date.now()-start.t;
+  start=null;
+  if(moved>10||dt>400)return;
+  var r=screen.getBoundingClientRect(),ratio=(e.clientX-r.left)/r.width;
+  if(ratio<0.26)pageTurn(-1);
+  else if(ratio>0.74)pageTurn(1);
+  else toggleChrome();
+ });
+ rs.addEventListener("pointercancel",function(){start=null});
+ rs.addEventListener("keydown",function(e){
+  if(e.key==="ArrowRight"){e.preventDefault();pageTurn(1)}
+  else if(e.key==="ArrowLeft"){e.preventDefault();pageTurn(-1)}
+  else if(e.key==="Enter"){e.preventDefault();toggleChrome()}
+ });
+})();
+
+/* 配色 sheet 把手下滑关闭；轻点把手不关，关闭不改变已选 */
+(function(){
+ var handle=$("#themeHandle"),sheet=$("#themeSheet"),startY=null,dy=0;
+ handle.addEventListener("pointerdown",function(e){
+  startY=e.clientY;dy=0;sheet.classList.add("dragging");
+  try{handle.setPointerCapture(e.pointerId)}catch(err){}
+ });
+ handle.addEventListener("pointermove",function(e){
+  if(startY===null)return;
+  dy=Math.max(0,e.clientY-startY);
+  sheet.style.transform="translateY("+dy+"px)";
+ });
+ function end(){
+  if(startY===null)return;
+  var close=dy>64;startY=null;dy=0;
+  sheet.classList.remove("dragging");sheet.style.transform="";
+  if(close){S.panel=null;renderPanel();updateBookTools(true)}
+ }
+ handle.addEventListener("pointerup",end);
+ handle.addEventListener("pointercancel",end);
+})();
+
+/* 音色 / 筛选 sheet 把手下滑关闭（筛选下滑 = 丢弃未确认草稿）；轻点把手也关闭 */
+function sheetDragClose(handleId,sheetId,onClose){
+ var handle=$(handleId),sheet=$(sheetId),startY=null,dy=0;
+ handle.addEventListener("pointerdown",function(e){
+  startY=e.clientY;dy=0;sheet.classList.add("dragging");
+  try{handle.setPointerCapture(e.pointerId)}catch(err){}
+ });
+ handle.addEventListener("pointermove",function(e){
+  if(startY===null)return;
+  dy=Math.max(0,e.clientY-startY);
+  sheet.style.transform="translateY("+dy+"px)";
+ });
+ function end(){
+  if(startY===null)return;
+  var close=dy>64||dy<6;startY=null;dy=0;
+  sheet.classList.remove("dragging");sheet.style.transform="";
+  if(close)onClose();
+ }
+ handle.addEventListener("pointerup",end);
+ handle.addEventListener("pointercancel",end);
+}
+sheetDragClose("#voiceHandle","#voiceSheet",closeVoiceSheet);
+sheetDragClose("#filterHandle","#filterSheet",closeFilterSheet);
+
+/* ---------- 初始化 ---------- */
+screen.dataset.theme=S.theme;
+screen.dataset.view=S.view;
+renderShelf();renderReader();renderPeople();renderSettings();renderAdmin();renderDock();updateProgressUI();
+setTimeout(function(){toast("点播放试试")},600);
+})();
+</script>
+</body>
+</html>
