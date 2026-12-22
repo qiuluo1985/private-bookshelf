@@ -1,4 +1,6 @@
 import type { ServerResponse } from 'node:http';
+import { readAdminInt } from './admin-query.ts';
+import { requireAdmin } from './routes/access.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AiJobs } from './analysis/ai-jobs.ts';
 import type { EpubImports } from './epub-imports.ts';
@@ -195,33 +197,22 @@ function readFilter<T extends string>(params: URLSearchParams, key: string, allo
   return value as T;
 }
 
-function readInt(params: URLSearchParams, key: string, fallback: number, min: number, max: number): number {
-  const raw = params.get(key);
-  if (raw === null) return fallback;
-  const value = Number(raw);
-  if (!/^\d+$/u.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(`invalid task ${key}`);
-  return value;
-}
-
 /** Called at GET /api/admin/tasks after the shared HTTP layer has authenticated the current session. */
 export function routeAdminTasks(ctx: RouteContext, json: (res: ServerResponse, status: number, value: unknown) => void): void {
-  if (!ctx.user || ctx.user.role !== 'admin') {
-    json(ctx.res, ctx.user ? 403 : 401, { error: ctx.user ? 'admin only' : 'authentication required' });
-    return;
-  }
+  const admin = requireAdmin(ctx);
   let query;
   try {
     query = {
       category: readFilter(ctx.url.searchParams, 'category', categories),
       status: readFilter(ctx.url.searchParams, 'status', statuses),
-      limit: readInt(ctx.url.searchParams, 'limit', 30, 1, 100),
-      offset: readInt(ctx.url.searchParams, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+      limit: readAdminInt(ctx.url.searchParams, 'limit', 30, 1, 100),
+      offset: readAdminInt(ctx.url.searchParams, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
     };
   } catch {
     json(ctx.res, 400, { error: 'invalid task filters' });
     return;
   }
-  const drafts = [...ctx.imports.taskSnapshots(ctx.user.id), ...ctx.epubImports.taskSnapshots(ctx.user.id)];
+  const drafts = [...ctx.imports.taskSnapshots(admin.id), ...ctx.epubImports.taskSnapshots(admin.id)];
   const rows = ctx.db.prepare(taskRows).all({ ...query, drafts: JSON.stringify(drafts), limit: query.limit + 1 }) as TaskRow[];
   json(ctx.res, 200, {
     tasks: rows.slice(0, query.limit).map((row) => publicTask(ctx, row)),

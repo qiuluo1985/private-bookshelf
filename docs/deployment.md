@@ -37,11 +37,58 @@ cp .env.example .env        # 不要提交 .env；模板只有占位值
 | `PBS_SOURCE_URL` | AGPL §13 的源码入口，客户端设置页展示 "Source" 链接 |
 | `PBS_TTS_ACCOUNTS_FILE` | 托管 TTS 账号目录文件，仅在部署机挂载，永不进仓 |
 | `PBS_TTS_MONTHLY_CHAR_LIMIT` | 每用户 UTC 月度字符上限。跨供应商合计，派发时预约，成功时按派发月记账。`0` 为不限，仍记录用量 |
-| `PBS_ANALYZER_VERSION` | 服务端分析器版本，参与按书缓存键（当前 `rules-1`） |
+| `PBS_ANALYZER_VERSION` | 参与 AI 章节分析配置指纹。沿用已有值以复用缓存，修改前评估重新分析成本 |
 
 凭据红线：任何 `.env`、`tts.env`、`tokens.json`、`usage.jsonl`、密钥、
 订阅地址、书源、示例书、封面、模型权重、真实用户数据都**不提交**
 （见 `.gitignore` 与 `CONTRIBUTING.md`）。误提交按 `SECURITY.md` 轮换处理。
+
+### 认证方式与首次发布
+
+首次安装只开放密码登录。请先完成管理员登录，再从管理后台的「认证与安全」开始配置。服务端环境只提供可选能力，填写配置不会自动开放登录。账号、邀请码和成员授权规则见[认证实施方案](authentication-plan.md)。站点任何认证开关切换均保留所有人的密码哈希、Passkey、OIDC 映射和验证记录。关闭方式时仅撤销该方式签发的会话族，保留其他有效会话。重新开启后有效历史凭据恢复登录可用性。批量清除历史密码功能已从目标契约移除。
+
+**已有站点先停写并备份。** 本版本直接使用新认证表结构，不会升级旧库。不要把旧库直接挂载给新版本。在隔离副本上按 P7 人工处理唯一管理员，保留用户 ID、权限、业务数据，旧会话不沿用。核对外键、登录、阅读与听书进度、音频和恢复副本后，再按受管发布流程切换。验证失败时用匹配的代码和发布前数据一起恢复，避免用旧代码直接打开新库。
+
+同源部署用 `PBS_PUBLIC_URL` 指定公开 HTTPS origin，例如 `https://read.example.org`，不含路径。配置保存在仓库外的服务端环境中。网关须转发原始 Host、Authorization、Cookie 与 Set-Cookie。应用、代理和监控均应排除 `/api/auth/oidc/callback` 的查询串，不记录邀请片段、凭据、Cookie、请求正文或认证响应。仓库两份 nginx 模板已排除回调访问日志。
+
+| 环境变量 | 作用 |
+| --- | --- |
+| `PBS_WEBAUTHN_RP_ID` | 默认采用公开主机名。保持稳定，即使关闭 Passkey 登录，仍可能用于管理员本人本地二次验证。变更前先让管理员验证备用登录方式 |
+| `PBS_WEBAUTHN_RP_NAME` | 通行密钥显示的站点名称，默认「私有书架」 |
+| `PBS_WEBAUTHN_ORIGINS` | 允许的精确 origin，逗号分隔。默认使用公开 origin，显式配置时须包含本站 |
+| `PBS_OIDC_ISSUER` | 标准 OIDC 发行方的精确 HTTPS 标识，须支持 Discovery、授权码与 PKCE S256 |
+| `PBS_OIDC_CLIENT_ID`、`PBS_OIDC_CLIENT_SECRET` | 书架服务端的客户端标识及密钥，固定回调为 `${PBS_PUBLIC_URL}/api/auth/oidc/callback` |
+| `PBS_OIDC_LABEL`、`PBS_OIDC_MAX_HOURS` | 登录按钮名称与本站 OIDC 会话绝对期限，默认「统一账号」和 24 小时 |
+
+### 管理员本地二次验证
+
+所有角色的登录与普通成员开户仍遵循站点开关。已登录管理员可在「账号与安全」独立于密码及 Passkey 登录开关登记和管理本人本地凭据。纯 OIDC 模式也支持此操作，Passkey 仍需正确的 HTTPS origin 和 RP ID 配置。`GET /api/account/security` 的 `passkey_available` 表示服务端配置可用性，`admin_verification` 返回 `passkey`、`password` 或 `none`，普通成员为 `null`。
+
+管理员敏感操作先完成业务确认，再按返回的方式优先使用有效 Passkey、其次已有密码。两种本地凭据均无时仅需原业务确认并记录审计，管理后台共享区域单处强提醒，通过 `/readest/#security` 链接引导至「账号与安全」登记本地凭据，无额外时限或逐次提示。验证失败或取消不得降级。管理员 OIDC 用于登录和绑定，普通成员本人原有 OIDC 重新认证继续可用。管理员认证策略切换独立核对目标登录就绪情况，即使已有本地二次验证凭据也须完成目标实际认证。详见[认证实施方案](authentication-plan.md#24-管理员本地凭据与敏感操作二次验证)。
+
+### 在后台配置 OIDC
+
+进入「管理后台 → 认证与安全 → 配置 OIDC」。即使 OIDC 尚未启用，也可以打开配置页。页面显示本站回调地址，支持复制。填入完整的 HTTPS Issuer、Client ID 和 Client Secret，调整登录按钮名称和会话有效期。公开客户端可明确选择「无客户端密钥」，前提是发行方声明支持该模式。
+
+「测试连接」只检查 Discovery 元数据与协议能力。点击「确认保存 OIDC」并按管理员本地二次验证规则确认后，服务端再次校验配置并保存，立即生效，无须修改环境文件或重启。回到「认证与安全」后单独勾选 OIDC，保留现有方式时直接确认保存。通过真实登录验证客户端凭据和回调。已有成员想沿用原账号时，请先在「账号与安全」绑定统一账号。
+
+上表中的 OIDC 环境变量仅作为未在后台保存时的初始值。保存后以整套数据库配置为准。密钥使用本站凭据存储加密保护，页面只显示是否已设置。保留同一 Issuer 和 Client ID 时留空沿用原密钥，显式选择无密钥才清除。启用期间或目标策略包含 OIDC 时锁定连接参数，修改前先验证备用登录方式并关闭 OIDC。备份恢复时须同时保管数据库和配套的 `.providers.key` 文件。
+
+收紧策略时，先完成[过渡期登记和验证](authentication-plan.md#3-运行中站点切换认证方式)。当前与目标没有共同登录方式时必须先开始过渡。纯 OIDC 要求所有在用成员已验证，可通过真实登录或绑定完成管理员 OIDC 就绪验证。敏感操作证明仍按管理员本地凭据选择，管理员不会通过 OIDC reauth 或管理弹窗证明操作。纯 Passkey 下遗漏的普通成员可通过原账号短期激活链接补办，丢失全部密钥时用恢复链接。邀请链接只展示一次，经可信渠道交付。成员审批及启用不会自动授予书籍访问权。
+
+### 本机应急维护
+
+以下命令在仓库根目录运行，要求 Node.js 24 和服务端依赖。显式指定已初始化的 `PBS_DB_PATH`，使用与运行服务一致的认证配置。容器工作目录为 `/app/server` 时，命令路径改为 `scripts/auth.mjs`。写操作需要交互式终端，请先备份，禁止录制或重定向输出。
+
+```sh
+node server/scripts/auth.mjs status
+node server/scripts/auth.mjs recover-admin <用户名> passkey
+node server/scripts/auth.mjs recover-admin <用户名> password
+```
+
+将 `<用户名>` 替换为目标管理员用户名。`status` 只读展示登记状态。`recover-admin` 仅支持当前已启用的方式，确认后交互设置新密码或一次性显示有效期 15 分钟的密钥恢复链接。恢复完成会撤销该管理员的旧会话，其他成员不受影响。新密钥还需实际登录验证。
+
+若纯 OIDC 不可用且无法进入后台，可在核对 RP 配置后单独运行 `node server/scripts/auth.mjs set-methods passkey,oidc`。该命令只允许增加方式，预览受影响的历史凭据和成员人数，二次确认后才生效。随后为指定管理员办理通行密钥恢复。恢复访问后从后台重新预检并收紧策略。
 
 ### 登录失败保护与可信代理
 
@@ -158,8 +205,7 @@ READEST_READER_DIST=out node scripts/serve-reader.mjs
 
 打开 `http://127.0.0.1:3001/readest/`。生产环境请用 TLS 反向代理同时暴露
 前端与 `/api/*`，并保持 `PBS_CORS_ORIGINS` 与浏览器实际 origin 一致；
-客户端用 `Authorization: Bearer`，**不用 Cookie**，服务端也不允许
-`Access-Control-Allow-Credentials`。
+业务会话使用 `Authorization: Bearer`。仅同源 OIDC 和邀请办理使用短期 `Secure`、`HttpOnly` Cookie 绑定浏览器，分别使用 `SameSite=Lax` 和 `SameSite=Strict`。这些 Cookie 不授予业务访问权。跨源 API 仍不允许 `Access-Control-Allow-Credentials`。
 
 会话已持久化到 SQLite：只存 token 的 SHA-256 哈希，access/refresh 有过期时间，
 refresh 单次轮换且重放会撤销整族 token；`POST /api/auth/logout` 主动撤销。
@@ -175,11 +221,11 @@ cd client && corepack pnpm typecheck && corepack pnpm test:contract
 cd client && corepack pnpm --filter @readest/readest-app exec vitest run
 node client/tests/boundary.test.mjs   # 从仓库根跑
 # 浏览器端到端（需先起两个本地进程）
-node client/tests/e2e/own-protocol.mjs
-node client/tests/e2e/foliate-render.mjs
-node client/tests/e2e/analysis-cast.mjs
+node client/tests/e2e/reader-host.mjs
+node client/tests/e2e/ai-analysis.mjs
 node client/tests/e2e/admin-crud.mjs
-node client/tests/e2e/media-session.mjs
+node client/tests/e2e/book-cast.mjs
+node client/tests/e2e/mobile-listening.mjs
 ```
 
 ## 5. 运维
@@ -208,8 +254,7 @@ node server/scripts/backup.mjs "$PBS_DB_PATH" ./backups
 章节正文，以及用户与 `all` / `age` / `allowlist` 三种策略。
 对应接口 `GET|POST /api/admin/books`、`PUT|DELETE /api/admin/books/{id}`、
 `GET|POST /api/admin/users`、`PUT /api/admin/users/{id}`，**全部仅管理员**。
-章节变更会更新 `content_hash` 并失效该书分析缓存；停用书籍会清理派生的
-分析、配音与进度数据。只录入自有或已授权书籍，不提供书源/订阅/示例内容。
+章节变更会更新 `content_hash` 并使旧分析失效。下架后拒绝新的读者请求，保留授权、进度、分析和配音供重新上架使用。只录入自有或已授权书籍，不提供书源/订阅/示例内容。
 
 「书库 → 书籍详情 → 资料 → 永久删除书籍」需要输入完整书名。删除会立即移除在线书籍和关联记录，停止本书的后台分析与预生成。阅读原件和历史 EPUB 在最后一个引用移除后至少保留一小时，给已经开始的备份留出复制时间。回收队列随 SQLite 保留，重启后继续检查。已有备份按原保留策略处理。
 
@@ -248,7 +293,7 @@ node server/scripts/backup.mjs "$PBS_DB_PATH" ./backups
 
 ## 5a. 自托管示例
 
-设置 `PBS_VM_HOST` 为 SSH 主机，设置 `PBS_SITE_HOST` 为站点域名，`PBS_CERT_NAME` 默认为同一域名。在服务器准备证书和 `/srv/private-bookshelf/.env`，配置管理员密码、`PBS_CORS_ORIGINS` 与 `PBS_SOURCE_URL`。
+设置 `PBS_VM_HOST` 为 SSH 主机，设置 `PBS_SITE_HOST` 为站点域名，`PBS_CERT_NAME` 默认为同一域名。在服务器准备证书和 `/srv/private-bookshelf/.env`，配置管理员密码、`PBS_CORS_ORIGINS` 与 `PBS_SOURCE_URL`。发布脚本保留现有 `.env`，不会随 Git 分支自动更新源码链接。发布前将 `PBS_SOURCE_URL` 指向本次构建对应的可访问源码。修改该值后需重新创建 API 容器，仅发布网页不会加载新值。发布后核对 `GET /api/capabilities` 返回的 `source_url`。
 
 更新流程（遵循「先改本地源再部署」）：
 
@@ -290,19 +335,14 @@ docker compose config          # 先验证配置
 docker compose up --build      # 需本机 Docker daemon 运行
 ```
 
-开发机当前 Docker CLI 可用但 **daemon 未运行**，因此 `docker compose config`
-已验证通过，`docker build` 需维护者在有 daemon 的机器上执行。
-CI 不构建镜像：`.github/workflows/ci.yml` 的 `e2e` job 会启动本地
-API + 静态服务并用 Playwright chromium 跑五条 e2e 脚本
-（`PBS_E2E_CHANNEL=chromium`，本地默认用系统 Chrome）。
+镜像构建需要可用的 Docker daemon。CI 不构建镜像，也不部署。`.github/workflows/ci.yml` 的浏览器作业在隔离的本地 API 和静态服务上运行 Playwright，使用 Chromium 验证阅读器与后台，并使用 WebKit 验证连续播放。
 
 ## 6. 明确不在本阶段
 
 - 离线缓存、物理删除 upstream 外部入口、完整 upstream 播放链迁移、
   Tauri 多平台打包：均为**已关闭的正式决策**，理由与重新打开条件见
   [`docs/decisions.md`](decisions.md)。
-- 后台播放实机验收已完成（`media-session.mjs`：metadata / artwork /
-  `playbackState` / handlers 全部通过）。
+- 后台播放验收通过当前 Reader 播放链的 metadata、playback state 和控制处理。
 - CI 四个 job（`server` / `client` / `e2e` / `hygiene`）只做本地校验，
   不部署、不接触线上服务。
 - 仍需人工提供：真实 TTS 凭据、专用联系邮箱（可选）、律师复核、

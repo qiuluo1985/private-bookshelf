@@ -71,15 +71,13 @@ test("GET /api/books is server-side ACL filtered for every policy", async () => 
   assert.deepEqual(guest.books.map((b) => b.id), [byTitle("儿童短篇")]);
 });
 
-test("book detail, chapters, chapter text, cover and analysis all share the ACL gate", async () => {
+test("book detail, chapters, and cover share the ACL gate", async () => {
   const forbidden = byTitle("成人随笔");
   for (const path of [
     `/api/books/${forbidden}`,
     `/api/books/${forbidden}/chapters`,
     `/api/books/${forbidden}/chapters/1`,
     `/api/books/${forbidden}/cover`,
-    `/api/books/${forbidden}/analysis`,
-    `/api/books/${forbidden}/analysis/status`,
   ]) {
     const res = await app.request(path, auth(guestToken));
     assert.equal(res.status, 404, `${path} must be hidden from guest`);
@@ -149,6 +147,23 @@ test("POST /api/tts/speak with book_id enforces canRead before synthesis", async
   assert.equal(ok.status, 200);
 });
 
+test("book synthesis checks authorization before reporting missing TTS configuration", async () => {
+  const unavailable = await startTestServer({ PBS_TTS_ACCOUNTS: '[]' });
+  try {
+    const token = await unavailable.login('admin', "test-admin-password");
+    const body = {
+      book_id: 'missing-book', content_version: 'v1:missing', voice_id: 'zh-neutral-1',
+      chapter_ordinal: 1, source: 'text', start: 0, end: 1,
+    };
+    for (const path of ['/api/tts/speak', '/api/tts/stream']) {
+      const response = await unavailable.request(path, auth(token, jsonBody(body)));
+      assert.equal(response.status, 404, path);
+    }
+  } finally {
+    await unavailable.close();
+  }
+});
+
 test("TTS usage is recorded and admin-only", async () => {
   await app.request("/api/tts/speak", auth(kidToken, jsonBody({ text: "用量统计测试", voice_id: "zh-male-1" })));
   const denied = await app.request("/api/tts/usage", auth(kidToken));
@@ -159,65 +174,14 @@ test("TTS usage is recorded and admin-only", async () => {
   assert.ok(body.usage.some((row) => row.username === "kid" && row.chars > 0 && row.provider === "mock"));
 });
 
-test("analysis is a real per-book worker: ready, cached, ACL-gated, retryable", async () => {
+test("progress is per-user and ACL-gated", async () => {
   const allowed = byTitle("儿童短篇");
-  const first = await app.request(`/api/books/${allowed}/analysis:ensure`, auth(kidToken, jsonBody({})));
-  assert.equal(first.status, 200);
-  const a = (await first.json()) as { status: string; job_id: string; analyzer_version: string };
-  assert.equal(a.status, "ready", "rule worker completes synchronously");
-  assert.ok(a.analyzer_version.length > 0);
-
-  const second = await app.request(`/api/books/${allowed}/analysis:ensure`, auth(guestToken, jsonBody({})));
-  const b = (await second.json()) as { job_id: string; status: string };
-  assert.equal(b.job_id, a.job_id, "second authorized user reuses the same per-book result");
-  assert.equal(b.status, "ready");
-
-  const result = await app.request(`/api/books/${allowed}/analysis`, auth(guestToken));
-  assert.equal(result.status, 200);
-  const body = (await result.json()) as {
-    status: string; characters: Array<{ characterId: string }>;
-    segments: Array<{ characterId: string | null; isDialogue: boolean }>;
-  };
-  assert.equal(body.status, "ready");
-  assert.ok(body.characters.length >= 1, "narrator must always exist");
-  assert.ok(body.segments.length >= 1, "chapters must be segmented");
-  assert.ok(body.segments.some((s) => s.characterId !== null));
-  assert.ok(body.segments.some((s) => s.isDialogue));
-
-  const forbidden = byTitle("成人随笔");
-  assert.equal((await app.request(`/api/books/${forbidden}/analysis`, auth(guestToken))).status, 404);
-  assert.equal((await app.request(`/api/books/${forbidden}/analysis:ensure`, auth(guestToken, jsonBody({})))).status, 404);
-  assert.equal((await app.request(`/api/books/${forbidden}/analysis/status`, auth(guestToken))).status, 404);
-
-  // Retry re-runs the job but must not create a second cached ready result.
-  const retry = await app.request(`/api/books/${allowed}/analysis:retry`, auth(kidToken, jsonBody({})));
-  assert.equal(retry.status, 200);
-  const retried = (await retry.json()) as { status: string; job_id: string };
-  assert.equal(retried.status, "ready");
-  assert.equal(
-    (app.db.prepare("SELECT COUNT(*) AS n FROM analysis_jobs WHERE book_id = ? AND status = 'ready'").get(allowed) as { n: number }).n,
-    1,
-    "cache remains single-valued per book",
-  );
-});
-
-test("cast and progress are per-user and ACL-gated", async () => {
-  const allowed = byTitle("儿童短篇");
-  const cast = await app.request(`/api/me/books/${allowed}/cast`, auth(kidToken, jsonBody({
-    cast: [{ character_id: "narrator", voice_id: "zh-female-1", rate: 1.1 }],
-  }, { method: "PUT" })));
-  assert.equal(cast.status, 200);
-  const mine = (await (await app.request(`/api/me/books/${allowed}/cast`, auth(kidToken))).json()) as { cast: unknown[] };
-  const theirs = (await (await app.request(`/api/me/books/${allowed}/cast`, auth(guestToken))).json()) as { cast: unknown[] };
-  assert.equal(mine.cast.length, 1);
-  assert.equal(theirs.cast.length, 0, "cast is not shared between users");
-
   const progress = await app.request(`/api/me/books/${allowed}/progress`, auth(guestToken, jsonBody({
     chapter: 1, position: 0.25,
   }, { method: "PUT" })));
   assert.equal(progress.status, 200);
   const forbidden = byTitle("成人随笔");
-  assert.equal((await app.request(`/api/me/books/${forbidden}/cast`, auth(guestToken))).status, 404);
+  assert.equal((await app.request(`/api/me/books/${forbidden}/progress`, auth(guestToken))).status, 404);
 });
 
 test('Reader EPUB and precise progress use the shared book ACL', async () => {

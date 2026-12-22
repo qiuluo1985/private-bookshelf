@@ -411,7 +411,7 @@ try {
   await fresh.frameLocator('iframe[data-pbs-reader-frame]').getByTitle('Go to Library', { exact: true }).press('Enter');
   await dock.waitFor();
   assert.match(await dock.innerText(), /Beta/);
-  await fresh.goto(new URL(`read.html?book=${books[0].id}`, shelf).href);
+  await fresh.goto(readerUrl(books[0]));
   await fresh.waitForURL(new URL(`reader.html?book=${books[0].id}`, shelf).href);
   await ready(fresh);
   await returnToShelf(fresh);
@@ -420,11 +420,11 @@ try {
   const denied = fresh.waitForResponse((response) => get(response.request(), `${readerPath(books[2])}/open`));
   let restrictedFiles = 0;
   fresh.on('request', (request) => { if (get(request, `${bookPath(books[2])}/file`)) restrictedFiles++; });
-  await fresh.goto(new URL(`read.html?book=${books[2].id}`, shelf).href);
+  await fresh.goto(readerUrl(books[2]));
   await fresh.waitForURL(readerUrl(books[2]));
   const refusal = await denied;
   assert.equal(refusal.status(), 404);
-  assert.deepEqual(await refusal.json(), { error: 'book not found' });
+  assert.deepEqual(await refusal.json(), { error: 'book not found', code: 'not_found' });
   await fresh.getByRole('status').filter({ hasText: '登录已失效或书籍已不可读。' }).waitFor();
   assert.equal(await fresh.locator('foliate-view').count(), 0);
   assert.equal(restrictedFiles, 0);
