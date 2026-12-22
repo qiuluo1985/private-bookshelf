@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import AdminPage from '@/pages/admin.moke';
 import { saveHostConfig, saveSession, type AdminBook, type BookAudioChapter, type BookCastAdmin } from '@/services/privateBookshelf';
@@ -38,6 +38,7 @@ beforeEach(() => {
     const url = new URL(String(input));
     switch (url.pathname) {
       case '/api/capabilities': return Response.json({ source_url: null });
+      case '/api/account/security': return Response.json({ admin_verification: 'password', passkey_available: true });
       case '/api/admin/books': return Response.json({ books: [book], page: 1, per_page: 1, total: 1 });
       case '/api/admin/categories': return Response.json({ categories: [] });
       case '/api/admin/book-groups': return Response.json({ groups: [] });
@@ -82,7 +83,8 @@ function roleViewport() {
     .parentElement!.parentElement!.parentElement!;
 }
 
-test.each(['desktop', 'mobile'])('returns to the chapter roles and restores search and list position on %s', async (device) => {
+// This round trip renders several 40-role lists under jsdom. Keep individual query timeouts intact.
+test.each(['desktop', 'mobile'])('returns to the chapter roles and restores search and list position on %s', { timeout: 45_000 }, async (device) => {
   const mobile = device === 'mobile';
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches: mobile, media: query, onchange: null, addEventListener() {}, removeEventListener() {},
@@ -149,8 +151,18 @@ test.each([
 ])('returns to the %s source after opening a detail', async (source, label, destination) => {
   open(`cast/${source}`);
   fireEvent.click(await screen.findByRole('button', { name: '船员1详情' }));
-  fireEvent.click(await screen.findByRole('button', { name: '全部人物与配音' }));
-  expect(await screen.findByRole('link', { name: label })).toHaveProperty('hash', destination);
+  expect(screen.getByRole('heading', { name: '船员1' })).toBeTruthy();
+  const back = screen.getByRole('button', { name: '全部人物与配音' });
+  // The button traverses browser history asynchronously before React restores the list.
+  await act(async () => {
+    const returned = new Promise<void>((resolve) => {
+      window.addEventListener('popstate', () => resolve(), { once: true });
+    });
+    fireEvent.click(back);
+    await returned;
+  });
+  expect(window.location.hash).toBe(`${root}/cast/${source}`);
+  expect(screen.getByRole('link', { name: label })).toHaveProperty('hash', destination);
 });
 
 test.each([

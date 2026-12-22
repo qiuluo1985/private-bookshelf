@@ -25,6 +25,19 @@ it('parses the administrator preview member label from both preview routes', asy
   expect(fetchImpl).toHaveBeenCalledTimes(2);
 });
 
+it.each(['voice', 'cast'])('never resends a %s preview after an authentication failure', async kind => {
+  const fetchImpl = vi.fn<typeof fetch>(async url => String(url).endsWith('/auth/refresh')
+    ? Response.json({ access_token: 'renewed', refresh_token: 'rotated' })
+    : new Response(null, { status: 401 }));
+  let session = { accessToken: 'access', refreshToken: 'refresh', accessExpiresAt: Date.now() + 60_000 };
+  const api = new PrivateBookshelfApi({ host: { baseUrl: 'https://reader.example.org' }, fetchImpl,
+    session: () => session, onSessionRefreshed: updated => { session = { ...session, ...updated }; } });
+  const preview = kind === 'voice' ? api.adminTtsPreview('voice', signal)
+    : api.adminPreviewBookCast('book', { voice_id: 'voice' }, signal);
+  await expect(preview).rejects.toMatchObject({ status: 401 });
+  expect(fetchImpl.mock.calls.filter(([url]) => String(url).endsWith('/preview'))).toHaveLength(1);
+});
+
 it('posts the chapter once and reads its preparation status from the same path', async () => {
   const fetchImpl = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ ready: false, state: 'preparing' }))
@@ -83,4 +96,67 @@ it('uses no-store for private reads and sends the content guard only for bookmar
     { preferences: { defaultFontSize: 24 } },
     { bookmarks: { upsert: [], remove: ['b'] }, content_version: 'v1:file' },
   ]);
+});
+
+it('keeps extracted API methods on the compatibility prototype', async () => {
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}));
+  const api = client(fetchImpl);
+  for (const name of [
+    'openBook', 'adminBooks', 'login', 'logout', 'withPlaybackLock', 'playbackLoginId',
+    'createPlaybackSession', 'playbackTimeline', 'playbackSource', 'playbackAudio', 'nextChapterAudio',
+    'postPlaybackActivity', 'deletePlaybackSession', 'playbackProcessState', 'closePlaybackProcess',
+    'reportPlaybackQuality', 'adminPlaybackQuality', 'adminMarkPlaybackIncidentReviewed',
+    'voices', 'speak', 'planSpeech', 'streamSpeech', 'bookCast', 'prepareBookCast',
+    'bookCastPreparationStatus', 'planBookCast', 'updateBookCastActivity', 'speakBookCast', 'readingPlanAudition',
+  ] as const) {
+    expect(Object.hasOwn(api, name), name).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(PrivateBookshelfApi.prototype, name), name).toMatchObject({
+      value: expect.any(Function), enumerable: false, configurable: true, writable: true,
+    });
+  }
+  const spy = vi.spyOn(PrivateBookshelfApi.prototype, 'openBook');
+  await api.openBook('book', signal);
+  expect(spy).toHaveBeenCalledWith('book', signal);
+  spy.mockRestore();
+});
+
+it('rechecks the original login after the playback audio override resolves', async () => {
+  let loginId = 'original';
+  const fetchImpl = vi.fn<typeof fetch>();
+  const api = new PrivateBookshelfApi({ host: { baseUrl: 'https://reader.example.org' }, fetchImpl,
+    session: () => ({ loginId, accessToken: 'access', refreshToken: 'refresh' }) });
+  const audio = vi.spyOn(api, 'playbackAudio').mockImplementation(async () => {
+    loginId = 'replacement';
+    return new Blob(['wav']);
+  });
+  await expect(api.playbackSource('sid', 3, signal)).rejects.toThrow();
+  expect(audio).toHaveBeenCalledExactlyOnceWith('sid', signal);
+  expect(fetchImpl).not.toHaveBeenCalled();
+});
+
+it('passes audio storage mode through structured query parameters', async () => {
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ usage: {} }));
+  const api = new PrivateBookshelfApi({ host: { baseUrl: 'https://reader.example.org' }, fetchImpl,
+    session: () => ({ accessToken: 'access', refreshToken: 'refresh' }) });
+  await api.adminAudioStorage({ selection: true });
+  expect(String(fetchImpl.mock.calls[0]?.[0])).toBe('https://reader.example.org/api/admin/tts/audio-storage?mode=selection');
+});
+
+it('preserves machine-readable error codes across API paths', async () => {
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json(
+    { error: 'book_changed', code: 'book_changed' }, { status: 409 },
+  ));
+  const api = new PrivateBookshelfApi({ host: { baseUrl: 'https://reader.example.org' }, fetchImpl,
+    session: () => ({ accessToken: 'access', refreshToken: 'refresh' }) });
+  await expect(api.adminDeleteBookPermanently('book', {
+    title: 'Book', expected_current_version: 1, expected_content_hash: 'ab'.repeat(16),
+  })).rejects.toMatchObject({ status: 409, code: 'book_changed' });
+});
+
+it('reads Retry-After from login throttling responses', async () => {
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {
+    status: 429, headers: { 'Retry-After': '7' },
+  }));
+  const api = client(fetchImpl);
+  await expect(api.login('user', 'password')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 7 });
 });
