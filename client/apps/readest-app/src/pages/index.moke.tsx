@@ -2,7 +2,8 @@ import '@/utils/polyfill';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { Button, Input, Select } from '@headlessui/react';
-import { BookOpen, ChevronLeft, ChevronRight, CircleUserRound, ListFilter, Search, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, CircleUserRound, Headphones, Library, List, ListFilter, Palette, Play, Search, Settings, Type, Users, X } from 'lucide-react';
+import { DockBar } from '@/components/privateBookshelf/DockBar';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ShelfBookCover, scopeShelfCover, type ShelfCoverLoader } from '@/components/privateBookshelf/ShelfBookCover';
 import { ShelfBookDetail } from '@/components/privateBookshelf/ShelfBookDetail';
@@ -14,13 +15,9 @@ import {
   clearSession, saveCurrentUser, loadCurrentUser, type Book, type Capabilities, type PublicUser,
 } from '@/services/privateBookshelf';
 import { nowPlaying as getNowPlaying, useNowPlaying } from '@/services/privateBookshelf/playbackNavigation';
-import { isPrivateReader, privateReaderUrl, privateShelfUrl } from '@/services/privateBookshelf/readerHost';
+import { privateReaderUrl, privateShelfUrl } from '@/services/privateBookshelf/readerHost';
 
 type Stage = 'loading' | 'setup' | 'login' | 'ready';
-
-function bookUrl(id: string) {
-  return isPrivateReader ? privateReaderUrl(id) : `/readest/read.html?book=${encodeURIComponent(id)}`;
-}
 
 function normalizeSearch(text: string) {
   return text.normalize('NFKC').trim().toLowerCase();
@@ -45,6 +42,7 @@ export default function PrivateBookshelfHome() {
   const [passphrase, setPassphrase] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [loginRetryAt, setLoginRetryAt] = useState<number | null>(null);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [books, setBooks] = useState<Book[]>([]);
@@ -60,6 +58,21 @@ export default function PrivateBookshelfHome() {
   const searchField = useRef<HTMLInputElement>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const nowPlaying = useNowPlaying();
+  const loginCoolingDown = loginRetryAt !== null && loginRetryAt > Date.now();
+
+  useEffect(() => {
+    if (loginRetryAt === null) return;
+    const remaining = loginRetryAt - Date.now();
+    if (remaining <= 0) {
+      setLoginRetryAt(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const next = loginRetryAt - 1000;
+      setLoginRetryAt(next > Date.now() ? next : null);
+    }, Math.min(remaining, 1000));
+    return () => window.clearTimeout(timer);
+  }, [loginRetryAt]);
 
   const getShelfSession = useCallback(() => {
     if (!loginId || loadHostConfig()?.baseUrl !== baseUrl) return null;
@@ -145,7 +158,7 @@ export default function PrivateBookshelfHome() {
     return () => { active = false; };
   }, [api, getShelfSession, stage, booksAttempt]);
 
-  const canPrefetchReader = isPrivateReader && stage === 'ready' && books.length > 0;
+  const canPrefetchReader = stage === 'ready' && books.length > 0;
   useEffect(() => {
     if (!canPrefetchReader) return;
     // Preload the reader's public route assets while the user browses the shelf.
@@ -196,7 +209,7 @@ export default function PrivateBookshelfHome() {
     };
   }, [baseUrl, getShelfSession, loginId]);
 
-  const recentKey = isPrivateReader && user ? `private-bookshelf:recent:${JSON.stringify([baseUrl, user.id])}` : '';
+  const recentKey = user ? `private-bookshelf:recent:${JSON.stringify([baseUrl, user.id])}` : '';
   useEffect(() => {
     try {
       setRecentId(recentKey ? localStorage.getItem(recentKey) : null);
@@ -211,6 +224,7 @@ export default function PrivateBookshelfHome() {
     setBooks([]);
     setLoginId(undefined);
     setLoginError('');
+    setLoginRetryAt(null);
     setStage('login');
   };
 
@@ -230,6 +244,7 @@ export default function PrivateBookshelfHome() {
         return;
       }
       clearSession();
+      setLoginRetryAt(null);
       resetLogin();
       setPassphrase('');
       setCapabilities(null);
@@ -245,7 +260,7 @@ export default function PrivateBookshelfHome() {
 
   const onLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!api || loggingIn) return;
+    if (!api || loggingIn || loginCoolingDown) return;
     setLoginError('');
     setLoggingIn(true);
     try {
@@ -263,6 +278,7 @@ export default function PrivateBookshelfHome() {
       window.dispatchEvent(new Event('pbs:session'));
       setLoginId(savedId);
       setUser(result.user);
+      setLoginRetryAt(null);
       setPassphrase('');
       setCategoryFilter('');
       setSearch('');
@@ -270,9 +286,15 @@ export default function PrivateBookshelfHome() {
       setBooksError('');
       setStage('ready');
     } catch (error) {
-      setLoginError(error instanceof ApiError && error.status === 429
-        ? '登录尝试过于频繁，请稍后再试。'
-        : '登录失败，请检查账号与后台地址。');
+      if (error instanceof ApiError && error.status === 429) {
+        const retryAt = error.retryAtMs ?? Date.now() + Math.max(1, error.retryAfterSeconds ?? 1) * 1000;
+        setLoginRetryAt(retryAt);
+        const seconds = error.retryAfterSeconds;
+        setLoginError(seconds === undefined ? '登录尝试过于频繁，请稍后再试。'
+          : `登录尝试过于频繁，请 ${Math.max(1, seconds)} 秒后再试。`);
+      } else {
+        setLoginError('登录失败，请检查账号与后台地址。');
+      }
     } finally {
       setLoggingIn(false);
     }
@@ -330,8 +352,23 @@ export default function PrivateBookshelfHome() {
       {configError && <p className={s['error']} role='alert'>{configError}</p>}
     </form>
   );
-  const accountLinks = <ShelfAccountLinks ready={ready} admin={user?.role === 'admin'}
-    sourceUrl={capabilities?.source_url ?? null} onLogout={onLogout} />;
+  const accountLinks = <ShelfAccountLinks ready={ready} admin={user?.role === 'admin'} onLogout={onLogout} />;
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const continueBook = featured ?? books.find((book) => book.id === recentId);
+  // One bottom bar, contents follow scope: home outside a book, book tools inside.
+  const dockItems = detailId ? [
+    { id: 'toc', label: '目录', icon: List, onClick: () => scrollTo('shelf-book-toc') },
+    { id: 'people', label: '人物', icon: Users, onClick: () => scrollTo('shelf-book-people') },
+    { id: 'color', label: '配色', icon: Palette, href: privateReaderUrl(detailId) },
+    { id: 'font', label: '排版', icon: Type, href: privateReaderUrl(detailId) },
+    { id: 'tts', label: '听书', icon: Headphones, href: privateReaderUrl(detailId) },
+  ] : [
+    { id: 'shelf', label: '书架', icon: Library, active: true, onClick: () => scrollTo('books') },
+    { id: 'continue', label: '继续', icon: Play, disabled: !continueBook,
+      href: continueBook ? privateReaderUrl(continueBook.id) : undefined,
+      onClick: continueBook ? () => rememberBook(continueBook.id) : undefined },
+    { id: 'settings', label: '设置', icon: Settings, onClick: openSettings },
+  ];
 
   return (
     <>
@@ -383,7 +420,9 @@ export default function PrivateBookshelfHome() {
                     onChange={(event) => setUsername(event.target.value)} /></label>
                   <label>密码<Input autoComplete='current-password' type='password' required value={passphrase}
                     onChange={(event) => setPassphrase(event.target.value)} /></label>
-                  <Button className={s['primary']} type='submit' disabled={loggingIn}>{loggingIn ? '登录中…' : '登录'}</Button>
+                  <Button className={s['primary']} type='submit' disabled={loggingIn || loginCoolingDown}>
+                    {loggingIn ? '登录中…' : loginCoolingDown ? '请稍候…' : '登录'}
+                  </Button>
                   {loginError && <p className={s['error']} role='alert'>{loginError}</p>}
                 </form>
               </>}
@@ -391,7 +430,7 @@ export default function PrivateBookshelfHome() {
           )}
           {ready && detailId && api && loginId && (
             <ShelfBookDetail key={detailId}
-              bookId={detailId} api={api} loadCover={loadCover} readerHref={bookUrl(detailId)} resumeAvailable={isPrivateReader}
+              bookId={detailId} api={api} loadCover={loadCover} readerHref={privateReaderUrl(detailId)}
               nowPlaying={nowPlaying?.bookId === detailId ? nowPlaying : null} isCurrent={getShelfSession}
               onOpen={() => rememberBook(detailId)} onSessionExpired={reloadBooks} onUnavailable={removeBook} />
           )}
@@ -400,7 +439,7 @@ export default function PrivateBookshelfHome() {
               {featured && api && <ShelfFeatured key={JSON.stringify([recentKey, featured.id])} book={featured}
                 api={api} loadCover={loadCover} nowPlaying={playingBook ? nowPlaying : null} isCurrent={getShelfSession}
                 onSessionExpired={reloadBooks} onUnavailable={removeBook}
-                readerHref={bookUrl(featured.id)} onOpen={() => rememberBook(featured.id)} />}
+                readerHref={privateReaderUrl(featured.id)} onOpen={() => rememberBook(featured.id)} />}
               <div className={s['listHeading']}>
                 <h2 id='books-heading' aria-label='可读书籍'>
                   {categories.find(([id]) => id === categoryFilter)?.[1] ?? '全部书籍'}
@@ -429,7 +468,7 @@ export default function PrivateBookshelfHome() {
                     const metadataId = metadata ? `book-meta-${encodeURIComponent(book.id)}` : undefined;
                     return <li key={book.id}>
                       <a className='book-link' aria-label={book.title} aria-describedby={metadataId}
-                        href={bookUrl(book.id)} onClick={() => rememberBook(book.id)}>
+                        href={privateReaderUrl(book.id)} onClick={() => rememberBook(book.id)}>
                         <ShelfBookCover bookId={book.id} title={book.title} loadCover={book.has_cover ? loadCover : undefined} />
                         <span className={s['label']}>
                           <strong>{book.title}</strong>
@@ -446,8 +485,8 @@ export default function PrivateBookshelfHome() {
               {!booksLoading && !booksError && books.length === 0 && <p>暂无可读书籍。</p>}
             </section>
           )}
-          {baseUrl && !settingsOpen && <footer>{accountLinks}</footer>}
         </div>
+        {ready && !settingsOpen && <DockBar label={detailId ? '书内工具' : '主导航'} items={dockItems} />}
         {baseUrl && <dialog ref={settingsDialog} aria-labelledby='settings-heading'
           onKeyDown={event => { if (event.key === 'Escape') settingsDialog.current?.close(); }} onClose={() => setSettingsOpen(false)}>
           <header className={s['header']}>

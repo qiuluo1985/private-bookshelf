@@ -1,5 +1,5 @@
 import { Button, Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react';
-import { BookOpen, ChevronDown, List, RefreshCw } from 'lucide-react';
+import { BookOpen, ChevronDown, List, RefreshCw, Users } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ShelfBookCover, type ShelfCoverLoader } from './ShelfBookCover';
 import { ApiError, type PrivateBookshelfApi } from '@/services/privateBookshelf/api';
@@ -13,7 +13,6 @@ type ShelfBookDetailProps = {
   api: PrivateBookshelfApi;
   loadCover?: ShelfCoverLoader;
   readerHref: string;
-  resumeAvailable?: boolean;
   nowPlaying?: NowPlaying | null;
   isCurrent: () => Session | null;
   onOpen?: () => void;
@@ -33,7 +32,7 @@ function accessFailure(error: unknown) {
 }
 
 export function ShelfBookDetail({
-  bookId, api, loadCover, readerHref, resumeAvailable = true, nowPlaying, isCurrent,
+  bookId, api, loadCover, readerHref, nowPlaying, isCurrent,
   onOpen, onSessionExpired, onUnavailable,
 }: ShelfBookDetailProps) {
   const [attempt, setAttempt] = useState(0);
@@ -88,7 +87,7 @@ export function ShelfBookDetail({
   const savedTitle = savedOrdinal == null ? '' : summary?.title || `第 ${savedOrdinal} 章`;
   const listeningTitle = nowPlaying?.chapter;
   const currentOrdinal = listeningTitle ? nowPlaying?.chapterOrdinal : savedOrdinal;
-  const openLabel = nowPlaying ? '回到原文' : !resumeAvailable || summary?.chapter === null ? '开始阅读'
+  const openLabel = nowPlaying ? '回到原文' : summary?.chapter === null ? '开始阅读'
     : savedTitle ? '继续阅读' : '阅读';
 
   return (
@@ -121,11 +120,19 @@ export function ShelfBookDetail({
           <a className={s['primary']} data-testid='shelf-book-open' href={readerHref} onClick={onOpen}>
             <BookOpen size={19} />{openLabel}
           </a>
+          {/* 人物 is book-scoped content: entered from this book, titled with it. */}
+          <section id='shelf-book-people' data-testid='shelf-book-people'>
+            <h3><Users size={19} />《{book.title}》人物</h3>
+            <div className={s['peoplePlaceholder']}>
+              <p>人物关系、已配音状态与按角色临时换音色正在接入。</p>
+              <small>后端读者人物接口（GET /api/books/:id/characters）尚未提供；上线后这里会按你的阅读进度显示人物卡与关系图，并自动防剧透截断。</small>
+            </div>
+          </section>
           {book.summary && <section>
             <h3>简介</h3>
             <p className={s['summary']}>{book.summary}</p>
           </section>}
-          <Disclosure as='section' data-testid='shelf-book-toc'>
+          <Disclosure as='section' id='shelf-book-toc' data-testid='shelf-book-toc'>
             {({ open }) => <ShelfBookToc open={open} api={api} bookId={bookId} isCurrent={isCurrent}
               count={summary?.chapter_count} currentOrdinal={currentOrdinal}
               onAccessFailure={status => setResolved({ request, result: { status } })} />}
