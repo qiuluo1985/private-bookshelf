@@ -1,5 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
+import { readAdminInt } from './admin-query.ts';
+import { requireAdmin } from './routes/access.ts';
 import type { AiJobs } from './analysis/ai-jobs.ts';
 import { jobReason } from './admin-tasks.ts';
 import type { AudioInventory } from './tts/audio-inventory.ts';
@@ -232,18 +234,18 @@ function readingTask(row: ReadingJobRow | undefined, now: number): AdminBookAnal
 }
 
 function castTask(book: PageBook, revisions: { published?: CastRow; draft?: CastRow }, analysisId: string | null): AdminBookCast {
-  const matches = (row: CastRow | undefined): row is CastRow => Boolean(row &&
+  const matches = (row: CastRow): boolean =>
     row.content_version === Number(book.content_version) && row.content_hash === book.content_hash &&
-    analysisId !== null && row.analysis_revision_id === analysisId);
+    analysisId !== null && row.analysis_revision_id === analysisId;
   const { published, draft } = revisions;
-  if (matches(published)) {
+  if (published && matches(published)) {
     return { state: 'ready', revision_id: published.id, updated_at: timeText(published.updated_at) };
   }
-  if (matches(draft)) {
+  if (draft && matches(draft)) {
     return { state: 'draft', revision_id: draft.id, updated_at: timeText(draft.updated_at) };
   }
-  if (published || draft) {
-    const row = (published ?? draft)!;
+  const row = published ?? draft;
+  if (row) {
     const contentChanged = row.content_version !== Number(book.content_version) || row.content_hash !== book.content_hash;
     return {
       state: 'outdated', revision_id: row.id, reason: contentChanged ? 'content_changed' : 'analysis_changed',
@@ -616,16 +618,6 @@ export function bookTaskBoard(
   };
 }
 
-function readInt(params: URLSearchParams, key: string, fallback: number, min: number, max: number): number {
-  const raw = params.get(key);
-  if (raw === null) return fallback;
-  const value = Number(raw);
-  if (!/^\d+$/u.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) {
-    throw new RangeError(`invalid task ${key}`);
-  }
-  return value;
-}
-
 function readBookId(params: URLSearchParams): string | undefined {
   const raw = params.get('book_id');
   if (raw === null || raw === '') return undefined;
@@ -644,16 +636,13 @@ type RouteContext = {
 
 /** Called at GET /api/admin/tasks/books after the shared HTTP layer has authenticated the session. */
 export function routeAdminBookTasks(ctx: RouteContext, json: (res: ServerResponse, status: number, value: unknown) => void): void {
-  if (!ctx.user || ctx.user.role !== 'admin') {
-    json(ctx.res, ctx.user ? 403 : 401, { error: ctx.user ? 'admin only' : 'authentication required' });
-    return;
-  }
+  requireAdmin(ctx);
   let query: { book_id?: string; limit: number; offset: number };
   try {
     query = {
       book_id: readBookId(ctx.url.searchParams),
-      limit: readInt(ctx.url.searchParams, 'limit', DEFAULT_PAGE, 1, MAX_PAGE),
-      offset: readInt(ctx.url.searchParams, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+      limit: readAdminInt(ctx.url.searchParams, 'limit', DEFAULT_PAGE, 1, MAX_PAGE),
+      offset: readAdminInt(ctx.url.searchParams, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
     };
   } catch {
     json(ctx.res, 400, { error: 'invalid task filters' });
