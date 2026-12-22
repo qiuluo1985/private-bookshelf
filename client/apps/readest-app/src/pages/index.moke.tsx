@@ -8,7 +8,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { ShelfBookCover, scopeShelfCover, type ShelfCoverLoader } from '@/components/privateBookshelf/ShelfBookCover';
 import { ShelfBookDetail } from '@/components/privateBookshelf/ShelfBookDetail';
 import { ShelfFeatured } from '@/components/privateBookshelf/ShelfFeatured';
+import { SourceLink } from '@/components/privateBookshelf/SourceLink';
 import { ShelfAccountLinks, ShelfSettings } from '@/components/privateBookshelf/ShelfSettings';
+import { ColorSchemeSheet } from '@/components/privateBookshelf/ColorSchemeSheet';
+import { shelfSchemeVars } from '@/components/privateBookshelf/colorSchemes';
+import { useThemeStore } from '@/store/themeStore';
 import AccountLogin from '@/components/privateBookshelf/AccountLogin';
 import { AccountTransition } from '@/components/privateBookshelf/AccountSecurity';
 import { takeAuthEntry, type AuthEntry } from '@/services/privateBookshelf/authFlows';
@@ -25,6 +29,11 @@ type Stage = 'loading' | 'setup' | 'login' | 'ready';
 
 function normalizeSearch(text: string) {
   return text.normalize('NFKC').trim().toLowerCase();
+}
+
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
 }
 
 function bookFromHash(hash: string): string | null {
@@ -62,6 +71,8 @@ export default function PrivateBookshelfHome() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [homeTab, setHomeTab] = useState<'shelf' | 'continue'>('shelf');
   const [detailTool, setDetailTool] = useState<string | null>(null);
+  const [schemeOpen, setSchemeOpen] = useState(false);
+  const { themeColor, themeMode, isDarkMode } = useThemeStore();
   const searchField = useRef<HTMLInputElement>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const nowPlaying = useNowPlaying();
@@ -368,15 +379,19 @@ export default function PrivateBookshelfHome() {
   // One bottom bar, contents follow scope: home outside a book, book tools inside.
   const dockItems = detailId ? [
     { id: 'toc', label: '目录', icon: List, active: detailTool === 'toc',
-      onClick: () => { setDetailTool('toc'); scrollTo('shelf-book-toc'); } },
+      onClick: () => {
+        setDetailTool('toc');
+        document.querySelector<HTMLButtonElement>('#shelf-book-toc button[aria-expanded="false"]')?.click();
+        scrollTo('shelf-book-toc');
+      } },
     { id: 'people', label: '人物', icon: Users, active: detailTool === 'people',
       onClick: () => { setDetailTool('people'); scrollTo('shelf-book-people', 'center'); } },
-    { id: 'color', label: '配色', icon: Palette, active: detailTool === 'color',
-      href: privateReaderUrl(detailId), onClick: () => setDetailTool('color') },
+    { id: 'color', label: '配色', icon: Palette, active: detailTool === 'color' || schemeOpen,
+      onClick: () => { setDetailTool('color'); setSchemeOpen(true); } },
     { id: 'font', label: '排版', icon: Type, active: detailTool === 'font',
-      href: privateReaderUrl(detailId), onClick: () => setDetailTool('font') },
+      href: `${privateReaderUrl(detailId)}&tool=font`, onClick: () => { rememberBook(detailId); setDetailTool('font'); } },
     { id: 'tts', label: '听书', icon: Headphones, active: detailTool === 'tts',
-      href: privateReaderUrl(detailId), onClick: () => setDetailTool('tts') },
+      href: `${privateReaderUrl(detailId)}&tool=tts`, onClick: () => { rememberBook(detailId); setDetailTool('tts'); } },
   ] : [
     { id: 'shelf', label: '书架', icon: Library, active: homeTab === 'shelf',
       onClick: () => { setHomeTab('shelf'); scrollTo('books'); } },
@@ -403,11 +418,17 @@ export default function PrivateBookshelfHome() {
         <link rel='icon' href={`${privateShelfUrl}favicon.ico`} />
         <link rel='apple-touch-icon' sizes='256x256' href={`${privateShelfUrl}apple-touch-icon.png`} />
       </Head>
-      <main className={s['page']}>
+      <main className={s['page']} style={shelfSchemeVars(themeColor, themeMode, isDarkMode)}>
         <div className={s['shell']} id='books' inert={settingsOpen || undefined}>
-          <header className={s['header']}>
-            {ready && detailId && <a className={s['icon']} href='#books' aria-label='返回书架'><ChevronLeft /></a>}
-            <h1>{ready ? detailId ? '书籍详情' : '我的书架' : '私有书架'}</h1>
+          <div className={s['pageHead']}>
+            <header className={s['header']}>
+              {ready && detailId
+                ? <a className={s['backLink']} href='#books' aria-label='返回书架'><ChevronLeft size={20} />书架</a>
+                : <h1>{ready ? '书架' : '私有书架'}</h1>}
+              {baseUrl && (!ready || detailId) && (!entry || entry.kind === 'blocked') && <Button className={s['icon']} aria-haspopup='dialog' aria-label='设置'
+                title='设置' onClick={openSettings}><CircleUserRound size={25} /></Button>}
+            </header>
+            {ready && !detailId && <p className={s['lede']}>{greeting()} · 共 {books.length} 本书</p>}
             {ready && !detailId && books.length > 0 && (
               <div className={s['search']} role='search' aria-label='查找书籍'>
                 <Search aria-hidden='true' />
@@ -419,9 +440,7 @@ export default function PrivateBookshelfHome() {
                 }}><X size={18} /></Button>}
               </div>
             )}
-            {baseUrl && (!entry || entry.kind === 'blocked') && <Button className={s['icon']} aria-haspopup='dialog' aria-label='设置'
-              title='设置' onClick={openSettings}><CircleUserRound size={25} /></Button>}
-          </header>
+          </div>
 
           {stage === 'loading' && <p role='status'>正在打开书架…</p>}
           {(stage === 'login' || stage === 'setup') && (
@@ -465,6 +484,7 @@ export default function PrivateBookshelfHome() {
                 <h2 id='books-heading' aria-label='可读书籍'>
                   {categories.find(([id]) => id === categoryFilter)?.[1] ?? '全部书籍'}
                 </h2>
+                <span className={s['listHint']}>点书阅读 · 耳机听书 · › 详情</span>
                 {categories.length > 0 && <div className={s['category']}>
                   <ListFilter size={21} aria-hidden='true' />
                   <Select aria-label='分类' title='分类' value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
@@ -496,9 +516,15 @@ export default function PrivateBookshelfHome() {
                           {metadata && <small id={metadataId}>{metadata}</small>}
                         </span>
                       </a>
-                      <a className={s['icon']} aria-label={`查看《${book.title}》详情`} title='详情' href={`#book/${encodeURIComponent(book.id)}`}>
-                        <ChevronRight size={19} />
-                      </a>
+                      <span className={s['bookActions']}>
+                        <a className={s['icon']} aria-label={`听《${book.title}》`} title='听书'
+                          href={`${privateReaderUrl(book.id)}&tool=tts`} onClick={() => rememberBook(book.id)}>
+                          <Headphones size={20} />
+                        </a>
+                        <a className={s['icon']} aria-label={`查看《${book.title}》详情`} title='详情' href={`#book/${encodeURIComponent(book.id)}`}>
+                          <ChevronRight size={19} />
+                        </a>
+                      </span>
                     </li>;
                   })}
                 </ul>
@@ -506,8 +532,13 @@ export default function PrivateBookshelfHome() {
               {!booksLoading && !booksError && books.length === 0 && <p>暂无可读书籍。</p>}
             </section>
           )}
+          {baseUrl && !settingsOpen && <footer>
+            {accountLinks}
+            <div className={s['service']}><SourceLink url={capabilities?.source_url ?? null} /></div>
+          </footer>}
         </div>
         {ready && !settingsOpen && <DockBar label={detailId ? '书内工具' : '主导航'} items={dockItems} />}
+        <ColorSchemeSheet open={schemeOpen} onClose={() => setSchemeOpen(false)} />
         {baseUrl && <dialog ref={settingsDialog} aria-labelledby='settings-heading'
           onKeyDown={event => { if (event.key === 'Escape') settingsDialog.current?.close(); }} onClose={() => {
             setSettingsOpen(false);

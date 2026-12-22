@@ -1,3 +1,4 @@
+import { Button } from '@headlessui/react';
 import type { LucideIcon } from 'lucide-react';
 
 export type DockItem = {
@@ -21,7 +22,7 @@ export function DockBar({ items, label }: { items: DockItem[]; label: string }) 
     <nav className='pbs-dockbar' aria-label={label} data-testid='pbs-dockbar'>
       {items.map(({ id, label: text, icon: Icon, active, disabled, href, onClick }) => {
         const content = <>
-          <Icon size={22} aria-hidden='true' />
+          <Icon size={23} aria-hidden='true' />
           <span>{text}</span>
         </>;
         const props = {
@@ -31,7 +32,7 @@ export function DockBar({ items, label }: { items: DockItem[]; label: string }) 
         };
         return href && !disabled
           ? <a key={id} {...props} href={href} onClick={onClick}>{content}</a>
-          : <button key={id} {...props} type='button' disabled={disabled} onClick={onClick}>{content}</button>;
+          : <Button key={id} {...props} type='button' disabled={disabled} onClick={onClick}>{content}</Button>;
       })}
     </nav>
   );
