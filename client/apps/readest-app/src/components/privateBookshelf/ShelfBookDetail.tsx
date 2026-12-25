@@ -1,5 +1,5 @@
 import { Button, Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react';
-import { BookOpen, ChevronDown, List, RefreshCw, Users } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Headphones, List, RefreshCw, Users } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ShelfBookCover, type ShelfCoverLoader } from './ShelfBookCover';
 import { ApiError, type PrivateBookshelfApi } from '@/services/privateBookshelf/api';
@@ -109,23 +109,37 @@ export function ShelfBookDetail({
             <div>
               <h2 ref={heading} tabIndex={-1}>{book.title}</h2>
               {book.author && <p>{book.author}</p>}
-              {book.category_name && <small>分类 {book.category_name}</small>}
-              {book.age_min !== null && <small>适龄 {book.age_min} 岁及以上</small>}
-              {book.tags.length > 0 && <small>标签 {book.tags.join('、')}</small>}
+              <div className={s['introStats']}>
+                {summary && <div>共 {summary.chapter_count} 章{book.category_name ? ` · ${book.category_name}` : ''}</div>}
+                <div data-testid='shelf-book-current-chapter'>
+                  {listeningTitle ? `${nowPlaying?.playing ? '正在听' : '已暂停在'} ${listeningTitle}`
+                    : savedTitle ? `上次读到 ${savedTitle}` : '尚未开始阅读'}
+                </div>
+                <div>人物分析待生成</div>
+                {book.age_min !== null && <div>适龄 {book.age_min} 岁及以上</div>}
+                {book.tags.length > 0 && <div>标签 {book.tags.join('、')}</div>}
+              </div>
             </div>
           </div>
-          {(listeningTitle || savedTitle) && <p data-testid='shelf-book-current-chapter'>
-            {listeningTitle ? `${nowPlaying?.playing ? '正在听' : '已暂停在'} ${listeningTitle}` : `上次读到 ${savedTitle}`}
-          </p>}
-          <a className={s['primary']} data-testid='shelf-book-open' href={readerHref} onClick={onOpen}>
-            <BookOpen size={19} />{openLabel}
-          </a>
-          {/* 人物 is book-scoped content: entered from this book, titled with it. */}
+          <div className={`${s['actions']} ${s['detailActions']}`}>
+            <a className={s['primary']} data-testid='shelf-book-open' href={readerHref} onClick={onOpen}>
+              <BookOpen size={20} />{openLabel}
+            </a>
+            <a className={s['secondary']} href={`${readerHref}&tool=tts`} onClick={onOpen}>
+              <Headphones size={20} />听书
+            </a>
+          </div>
+          {/* 人物 is book-scoped content: entered from this book, titled with it.
+              The characters endpoint has not landed yet, so this stays a
+              placeholder card without invented relationships. */}
           <section id='shelf-book-people' data-testid='shelf-book-people'>
-            <h3><Users size={19} />《{book.title}》人物</h3>
-            <div className={s['peoplePlaceholder']}>
-              <p>人物关系、已配音状态与按角色临时换音色正在接入。</p>
-              <small>后端读者人物接口（GET /api/books/:id/characters）尚未提供；上线后这里会按你的阅读进度显示人物卡与关系图，并自动防剧透截断。</small>
+            <div className={s['peopleCard']}>
+              <span className={s['peopleIcon']}><Users size={20} /></span>
+              <span className={s['peopleCardText']}>
+                <strong>人物</strong>
+                <small>《{book.title}》关系与配音 · 待后端接口</small>
+              </span>
+              <ChevronRight size={18} aria-hidden='true' />
             </div>
           </section>
           {book.summary && <section>

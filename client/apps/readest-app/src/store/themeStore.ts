@@ -68,10 +68,13 @@ const getInitialThemeMode = (): ThemeMode => {
 
 const getInitialThemeColor = (): string => {
   if (typeof window !== 'undefined' && localStorage) {
-    const defaultColor = window.__READEST_IS_EINK ? 'contrast' : 'default';
+    // Prototype default scheme is 米黄 (sepia); only applies until the
+    // user picks a scheme, stored choices are untouched.
+    const defaultColor = window.__READEST_IS_EINK ? 'contrast' : 'sepia';
     return localStorage.getItem('themeColor') || defaultColor;
   }
-  return 'default';
+  // Prerender with the same default so hydration does not keep stale vars.
+  return 'sepia';
 };
 
 const getInitialAmbientIsDarkMode = (systemIsDarkMode: boolean): boolean => {

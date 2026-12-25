@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useDeviceControlStore } from '@/store/deviceStore';
 import { saveSysSettings } from '@/helpers/settings';
 import { themes } from '@/styles/themes';
+import { activeScheme, COLOR_SCHEMES } from '@/components/privateBookshelf/colorSchemes';
 import { debounce } from '@/utils/debounce';
 import { nextThemeMode } from '@/utils/ambientLight';
 import Slider from '@/components/Slider';
@@ -131,39 +132,42 @@ export const ColorPanel: React.FC<ColorPanelProps> = ({
 
       <div className='w-full'>
         <div className='flex items-center justify-between p-2'>
-          <span className='text-sm font-medium'>{_('Color')}</span>
+          <span className='text-sm font-medium'>配色</span>
+          <span className='text-xs opacity-70'>
+            当前「{activeScheme(themeColor, themeMode, isDarkMode)?.label ?? '自定义'}」· 与书架同一套
+          </span>
         </div>
-        <div
-          className='flex gap-3 overflow-x-auto p-2'
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {themes.map(({ name, label, colors }) => (
-            <button
-              key={name}
-              onClick={() => setThemeColor(name)}
-              className={clsx(
-                'flex flex-shrink-0 flex-col items-center justify-center rounded-lg p-3 transition-all',
-                'h-[40px] min-w-[80px]',
-                themeColor === name
-                  ? 'ring-primary ring-offset-base-200 ring-2 ring-offset-2'
-                  : 'hover:opacity-80',
-              )}
-              style={{
-                backgroundColor: isDarkMode ? colors.dark['base-100'] : colors.light['base-100'],
-                color: isDarkMode ? colors.dark['base-content'] : colors.light['base-content'],
-              }}
-            >
-              <span className='text-xs font-medium'>{_(label)}</span>
-            </button>
-          ))}
+        <div className='grid grid-cols-5 gap-2 p-2' role='listbox' aria-label='配色方案'>
+          {COLOR_SCHEMES.map((scheme) => {
+            const selected = activeScheme(themeColor, themeMode, isDarkMode)?.id === scheme.id;
+            return (
+              <button
+                key={scheme.id}
+                role='option'
+                aria-selected={selected}
+                data-scheme={scheme.id}
+                onClick={() => { setThemeColor(scheme.themeColor); setThemeMode(scheme.mode); }}
+                className={clsx(
+                  'flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl p-2 transition-all',
+                  selected ? 'ring-2 ring-offset-2 ring-offset-base-200' : 'hover:opacity-80',
+                )}
+                style={{
+                  backgroundColor: scheme.tokens.readerBg,
+                  color: scheme.tokens.ink,
+                  ['--tw-ring-color' as string]: scheme.tokens.accent,
+                }}
+              >
+                <span className='h-[11px] w-[11px] rounded-full' style={{ background: scheme.tokens.accent }} />
+                <span className='text-xs font-medium'>{scheme.label}</span>
+              </button>
+            );
+          })}
           <button
             onClick={() => cycleThemeMode()}
+            aria-label='切换明暗模式'
             className={clsx(
-              'flex flex-shrink-0 flex-col items-center justify-center rounded-lg p-3 transition-all',
-              'h-[40px] min-w-[80px]',
-              themeMode === 'dark'
-                ? 'ring-primary ring-offset-base-200 ring-2 ring-offset-2'
-                : 'hover:opacity-80',
+              'flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl p-2 transition-all',
+              themeMode === 'dark' ? 'ring-primary ring-offset-base-200 ring-2 ring-offset-2' : 'hover:opacity-80',
             )}
             style={{
               backgroundColor: (themes.find((t) => t.name === themeColor) || themes[0]!).colors
@@ -182,6 +186,7 @@ export const ColorPanel: React.FC<ColorPanelProps> = ({
             ) : (
               <TbSunMoon size={20} />
             )}
+            <span className='text-xs font-medium'>明暗</span>
           </button>
         </div>
       </div>
