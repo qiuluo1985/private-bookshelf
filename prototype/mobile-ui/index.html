@@ -882,7 +882,7 @@
               <li><strong>在线阅读</strong>：浏览器里直接读，进度跟着账号走。</li>
               <li><strong>人物分析</strong>：梳理一本书的人物关系，并为每个角色分配音色。</li>
               <li><strong>多角色听书</strong>：不同角色用不同音色朗读；前端可以临时为某个角色更换音色，走即时合成通道，不改后端默认。</li>
-              <li><strong>管理平台</strong>（仅管理员）：概览、书库、任务、成员与服务——导入、人物简介触发、默认配音、访问策略、TTS 供应商与用量、审计记录；听书时播放器在管理界面同样可见可用。</li>
+              <li><strong>管理平台</strong>（仅管理员）：概览、书库、任务、成员与服务——导入、人物简介自动生成、默认配音、访问策略、TTS 供应商与用量、审计记录；听书时播放器在管理界面同样可见可用。</li>
             </ul>
             <h2>技术构成</h2>
             <ul>
@@ -1013,9 +1013,10 @@
       <li><span class="pnum">5</span><span><b>操作不用猜，也没有多余元素。</b>展开态收起是醒目的 » 图标按钮；半球 / 浮动球点按立即暂停 / 播放（不展开、不用等判定），拖到底部才展开回 Dock，首次出现时有一句小提示，之后不再出现。按压只是轻微缩小和提亮，按钮不会下沉、不会被 Tab Bar 裁切。播放器在场时，书架精选卡自己的播放键退为次级样式，不会同屏出现两个醒目的暂停键。展开态进度在分隔线上，半球 / 浮动球进度是与按钮同心的细环，深色 / sepia 下颜色跟随不晃眼。</span></li>
       <li><span class="pnum">6</span><span><b>音色更换：默认全部，只留一个「筛选」。</b>人物卡下方整行是音色按钮，写清当前音色与来源——后端默认，或临时更换 · 即时合成；待分配的也能点。点开是坐在 Dock 上方的底部 sheet（不遮播放器与 Tab Bar，播放中也能换），列表默认显示全部音色，顶部只有一个带数量角标的「筛选」按钮，不再常驻四个下拉框。点筛选升起第二层浮层，语言 / 供应商 / 性别 / 类型四组条件以「图标 + 条件名」分组单选，底部「重置 / 确定 · N 个音色」，确定才应用，点遮罩或下滑把手则丢弃未确认的草稿。应用后列表上方出现已选 Tag：<b>条件类型小图标 + 值 + ×</b>（地球 = 语言、建筑 = 供应商、人像 = 性别、图层 = 类型），不写「供应商：」这类文字前缀，点 × 单独移除并即时刷新；无 Tag 时不占一行。点选音色后底部出现应用确认栏，点「应用音色」才成为该角色的临时更换并关闭 sheet，人物卡同步标明「临时更换 · 即时合成」，sheet 里可一键恢复后端默认；试听只是原型模拟状态。入口只在书内：详情页「人物 · 关系与配音 · 已配音 4/5」整行、书内底栏「人物」（详情/阅读器/人物页都在），打开的都是带书名的《书名》人物页，底栏保持书内五项并高亮「人物」，返回分别回到详情与阅读器原位置；展开播放器里的「音色」打开当前播放这本书的人物页，同样保持书内五项，不再点一下轮换、也不跳无上下文的人物页。其他书人物分析未生成时，详情入口与人物页都明确显示该书名与「人物分析待生成」，底栏仍是书内五项并高亮人物，不会串到另一本书、也不回首页底栏。</span></li>
       <li><span class="pnum">7</span><span><b>点封面回原文，配色全 App 一套，设置按真实项目。</b>展开播放器的大封面（和播放条小封面）可点：关闭展开层、进入当前播放这本书的阅读器并定位当前章节当前句，播放不中断、Dock 位置不变、底栏为书内五项；点书名才是展开播放器。配色只有一个状态、一套十种方案：设置里的「配色」与书内底栏「配色」打开同一个底部 sheet，任一处改动，书架 / 详情 / 阅读器 / 人物 / 设置 / 播放器同步变色，另一处打开时选中项一致，设置里不再有独立的三选一外观。设置按仓库真实可做的项目分组：账号卡（角色徽标）、外观、阅读（字号与书内排版同一状态、听书高亮）、听书（锁屏标题、音色试听——仅试听不改朗读音色、会消耗用量，复用筛选按钮与图标 Tag）、书架服务（连接与诊断、技术信息折叠、添加到主屏幕）、关于私有书架（Markdown 文章页：定位与边界、功能、技术构成、开源库与许可证）、退出登录（退出后停止朗读）。<b>管理平台仅管理员可见</b>（下一条细说）：管理员设置里有「管理平台」整行入口并标着待处理数；切到成员后入口完全消失（不是置灰），账号卡徽标同步变成「成员」。角色切换只在手机上方演示区，App 设置里没有这个开关。</span></li>
-      <li><span class="pnum">8</span><span><b>管理平台：第三个作用域，播放器照样在。</b>从设置进管理，同一条底栏 morph 成管理五项——<b>概览 / 书库 / 任务 / 成员 / 服务</b>（任务有失败时带红色角标）；管理内切标签、进书详情/成员详情/审计，底栏原地不动、只更新高亮，绝不切回首页或书内；每个标签页右上角有明确的「退出管理」，退出才恢复首页三项。模块按移动端频率与风险重新分组，不照搬桌面后台菜单：<b>导入</b>是书库页的主按钮（浮层里选文件、填书名作者，开始后跳任务中心看进度；入库后默认无成员可读，在书籍分组授权后才出现在成员书架）；<b>角色配音</b>在章节「角色」标签与全书人物配音里——人物是书内内容，管理端也一样——改的是<b>后端默认音色、对所有听众生效</b>，复用同一套音色目录/筛选/Tag，但标题与说明和读者「临时更换 · 即时合成」分开写清，谁也不误会；<b>审计</b>收进服务「系统维护」组，概览只露最近三条。概览先给待处理（失败任务、人物简介未触发、供应商未配置）再给数字，点待处理直达对应标签；任务中心活动/历史双视图、等待与阻塞原因如实显示、失败可重试；成员页管角色与书籍分组授权（成员范围 + 分组 + 权限试算，新成员默认无书籍权限），邀请走链接浮层；服务页三组（音色与标签 / 模型与用量 / 系统维护），凭据只存服务端、后台不回显。书库<b>点书直进章节列表</b>（无书籍详情中间层），选章固定音频/分析/角色三标签，编辑/上下架/删除/权限在行尾「更多」；章节页顶部折叠区是单书任务与库存总览。<b>人物简介只有管理员明确触发</b>：状态分未触发 / 生成中 / 已就绪 / 失败（带错误码），读者打开人物页不触发生成、不自动回填、不自动排队，未就绪时读者看降级列表——管理端把触发权和费用边界握在手里。听书时进管理，<b>展开条、半球、浮动球形态与位置跨作用域不变</b>，进度分隔线、点封面回原文、点书名展开播放器、展开层里点「音色」进当前书人物页（返回回到管理）全部照常；导入/邀请/确认等管理浮层与配色、换音色 sheet 同一骨架，<b>坐在 Dock 上方升起，不遮播放器与底栏</b>，管理到一半随时能暂停。内容区下留白随 Dock 高度联动，展开态不遮最后一行。高风险操作（删除书籍、停用成员、更新凭据）统一两步：先讲清后果，再<b>AdminConfirm 二次验证</b>（优先本站 Passkey、其次本地密码、不走 OIDC 重认证、失败不降级、两者皆无时单处强提醒后确认执行并记审计，取消不执行）；日常操作（改默认音色、触发简介）不打扰、直接生效并写审计。成员治理以启用/停用与撤销凭据/会话为主，不提供常规硬删除。管理不另设主题，跟随全 App 同一套配色；当前打开的书不能删、自己不能停用自己这类护栏直接写在界面上，不靠报错猜。</span></li>
+      <li><span class="pnum">8</span><span><b>管理平台：第三个作用域，播放器照样在。</b>从设置进管理，同一条底栏 morph 成管理五项——<b>概览 / 书库 / 任务 / 成员 / 服务</b>（任务有失败时带红色角标）；管理内切标签、进书详情/成员详情/审计，底栏原地不动、只更新高亮，绝不切回首页或书内；每个标签页右上角有明确的「退出管理」，退出才恢复首页三项。模块按移动端频率与风险重新分组，不照搬桌面后台菜单：<b>导入</b>是书库页的主按钮（浮层里选文件、填书名作者，开始后跳任务中心看进度；入库后默认无成员可读，在书籍分组授权后才出现在成员书架）；<b>角色配音</b>在章节「角色」标签与全书人物配音里——人物是书内内容，管理端也一样——改的是<b>后端默认音色、对所有听众生效</b>，复用同一套音色目录/筛选/Tag，但标题与说明和读者「临时更换 · 即时合成」分开写清，谁也不误会；<b>审计</b>收进服务「系统维护」组，概览只露最近三条。概览先给待处理（失败任务、供应商未配置）再给数字，点待处理直达对应标签；任务中心活动/历史双视图、等待与阻塞原因如实显示、失败可重试；成员页管角色与书籍分组授权（成员范围 + 分组 + 权限试算，新成员默认无书籍权限），邀请走链接浮层；服务页三组（音色与标签 / 模型与用量 / 系统维护），凭据只存服务端、后台不回显。书库<b>点书直进章节列表</b>（无书籍详情中间层），选章固定音频/分析/角色三标签，编辑/上下架/删除/权限在行尾「更多」；章节页顶部折叠区是单书任务与库存总览。<b>人物简介自动生成、无手动入口</b>：全书分析完成或有效角色合并后自动生成，存量已分析书主动补生成；状态分待自动生成 / 生成中 / 已就绪 / 失败，pending/failed 有旧简介继续展示旧简介与语义边。听书时进管理，<b>展开条、半球、浮动球形态与位置跨作用域不变</b>，进度分隔线、点封面回原文、点书名展开播放器、展开层里点「音色」进当前书人物页（返回回到管理）全部照常；导入/邀请/确认等管理浮层与配色、换音色 sheet 同一骨架，<b>坐在 Dock 上方升起，不遮播放器与底栏</b>，管理到一半随时能暂停。内容区下留白随 Dock 高度联动，展开态不遮最后一行。高风险操作（删除书籍、停用成员、更新凭据）统一两步：先讲清后果，再<b>AdminConfirm 二次验证</b>（优先本站 Passkey、其次本地密码、不走 OIDC 重认证、失败不降级、两者皆无时单处强提醒后确认执行并记审计，取消不执行）；日常操作（改默认音色）不打扰、直接生效并写审计。成员治理以启用/停用与撤销凭据/会话为主，不提供常规硬删除。管理不另设主题，跟随全 App 同一套配色；当前打开的书不能删、自己不能停用自己这类护栏直接写在界面上，不靠报错猜。</span></li>
       <li><span class="pnum">9</span><span><b>功能全覆盖：不再留白给自由发挥。</b>用户端：书架有分类筛选、迁移横幅、页脚账号/Source 与连接表单；详情目录折叠不可点、人物全本/本章切换带 brief_status 四态与降级列表；阅读器顶栏补侧栏/笔记本/视图菜单（滚动/自动滚动/段落/速读/分享），选词工具栏、AI 问书、进度/配色亮度/排版面板齐全，阅读器设置 Font/Layout/Theme 逐项可调；播放器有更多菜单、切换朗读书确认、语速/睡眠定时页（无离线音频下载，与在线授权边界一致），换音色带搜索、范围与应用确认栏；设置完整还原，<b>密码与安全单独成页</b>（通行密钥添加重命名删除、设置修改移除密码、OIDC 绑定解绑、会话撤销、登录记录、重新验证、策略迁移）；登录/邀请/OIDC 异常路径全有页面。管理端：未登录/无权限、AdminConfirm（Passkey→本地密码→皆无强提醒+审计）、ConfirmAction 内联确认；书库筛选分页与单书更多操作、编辑资料完整表单、上下架、永久删除输书名、手动录入、导入队列与内容预览核对、更新正文（预览/确认替换/任务结果，无用户可见版本号）、分类分组、读者权限；点书直进章节列表、章节三 tab、本章角色去重、配音/替补/自动匹配/换声重录三选一、标签别名合并、AI 任务与人物复核、断句纠音差量预览；任务活动/历史双视图、任务详情与自动库存；音色与标签；AI/TTS 供应商完整字段、影响预览、用量账期、额度接口、调用明细；成员完整权限表单与试算、凭据会话、邀请回执二维码、认证预检切换、OIDC 配置；清理规则、存储回收、运行记录、播放质量、审计筛选导出。所有子页都在内容区推入、sheet 坐在 Dock 上方，<b>播放器根 Dock 策略在所有作用域不变</b>。</span></li>
       <li><span class="pnum">10</span><span><b>按小明反馈修订（2026-12-25）。</b>点书直进章节列表、去书籍详情中间层，章节页顶部折叠单书任务与库存总览（最近收听、音频已备至、连续可播、自动补货暂停/恢复、范围补齐、活动任务、章节状态网格）；移除虚构三选一策略，对齐成员范围 + 书籍分组 + 权限试算，开户邀请默认无书籍权限，成员以启用/停用与撤销凭据/会话治理；AdminConfirm 不走 OIDC、失败不降级；隐藏内部版本号/stale/回滚，reprocess 提交后入队，范围只用章节标题/最近收听/连续章数；本章角色去重、共用全书角色详情选声返回原章，换声重录三选一显示实际章数跳过空缺；清理概览/服务重复补丁入口，服务三组，用户端移除离线音频；任务中心活动/历史双视图带参数筛选与真实等待/阻塞原因。</span></li>
+      <li><span class="pnum">11</span><span><b>按小明复审 PR #10 七点修订（2026-12-26）。</b>新建成员默认清空单书及分组、预览可读 0 本；人物简介手动入口全清，分析完成/有效角色合并后自动生成，存量补生成，pending/failed 有旧简介继续展示；章节/角色详情绑定所选 ID、选声返回原章，仅今后生效不建重录任务、去费用勾选；blocked_by 传实际阻塞任务 ID，任务筛选取交集；管理员无本地凭据原确认后执行审计、不弹第二次；邀请最长 7 天只能普通成员，激活/恢复指定成员最长 60 分钟，签发与改角色走管理员验证；任务详情与控制绑定所选任务 ID。</span></li>
     </ul>
 
     <div class="coverage">
@@ -1048,7 +1049,7 @@
       <p>方案 B（悬浮胶囊）和 C（Tab 中心键）已退场：选定 A 后，半球 / 浮动球其实吸收了 B 的悬浮感，又保留了 A 的融合与信息完整。</p>
     </div>
 
-    <div class="try"><b>可以这样试：</b>书架点播放 → 看升起（进度条在与 Tab 的分隔线上）→ 点 » 图标或右滑收成右边缘小半球 → 点按半球只暂停，或把半球拖出来成浮动球 → 拖到左边缘松手看它吸附成半球 → 把它拖到底部松手展开回 Dock，点书名展开播放器停止看下沉。或者直接点「动效演示」。看底栏随作用域：书架是书架 / 继续 / 设置三项，点书右侧 › 进详情立刻变成书内五项（目录 / 人物 / 配色 / 排版 / 听书，详情不选中人物），点底栏「人物」或详情人物整行进人物页仍是书内五项且「人物」高亮，返回详情还是书内五项，只有详情返回书架才恢复首页三项；在人物页直接点目录/配色/排版/听书都原地执行，不跳回首页或阅读器。进阅读器底部仍是播放器 + 同一条底栏的书内五项、没有胶囊盒子（章节 / 书签只在顶栏），点正文中央显隐顶栏与底栏内容、正文可上下滚动。换音色：在《海边小镇》人物页点任意角色的音色行 → 列表默认全部 → 点「筛选」选供应商 Fish Audio + 性别男声 → 确定后看图标 Tag，点 × 单独移除 → 点选一个音色，在底部确认栏点「应用音色」，看人物卡变成「临时更换 · 即时合成」，再打开可恢复默认；点《长安夜行》详情里的人物入口，看它只显示这本书的待生成状态、底栏仍是书内五项并高亮人物，不串到《海边小镇》、也不回首页底栏。点封面回原文：书架点播放 → 点书名展开播放器 → 点大封面，看它关闭展开层、回到阅读器当前句且播放不断、底栏是书内五项（播放条小封面同样可点）。配色统一：设置 → 配色，选一种（如墨绿夜）→ 回书架、进阅读器看整套同步，再点书内底栏「配色」确认选中项一致。设置与权限：设置里逐组看账号卡 / 外观 / 阅读 / 听书 / 书架服务，点「音色试听」试筛选 Tag，点「关于私有书架」滚动文章页再返回。管理平台（先在书架点播放，再进）：设置 → 管理平台，看底栏 morph 成概览 / 书库 / 任务 / 成员 / 服务、播放器位置不变 → 概览点待处理直达任务，失败任务点重试看进度自己走 → 书库点《长安夜行》直进章节列表，展开顶部「任务与库存总览」，触发人物简介生成，去任务中心活动视图看等待原因 → 点一章进音频/分析/角色三标签，在角色标签给陈伯选声（全书角色详情，返回原章）→ 书库行尾「更多」看编辑/上下架/删除/权限 → 成员页看书籍分组与权限试算，邀请新成员默认无书籍权限 → 管理中把播放器收成半球、拖成浮动球，点按暂停，再点封面回原文，重新进管理看它回到原标签页 → 点「退出管理」恢复首页三项；最后用手机上方「演示角色」切到成员，确认管理平台入口完全消失、徽标变「成员」，再切回管理员。<b>全覆盖路径：</b>设置 → 密码与安全，逐卡点通行密钥/密码/OIDC/会话/记录与重新验证；书架点迁移横幅直达同一页；阅读器顶栏点菜单走侧栏/笔记本/AI 问书/选词/阅读器设置三页；展开播放器点「更多」走语速/定时（无离线下载），听另一本书看切换确认；进书库点书直进章节、行尾「更多」，任务活动/历史双视图点「详情」，服务三组逐组点音色与标签/模型与用量/系统维护——全程播放器都在底部 Dock 上。</div>
+    <div class="try"><b>可以这样试：</b>书架点播放 → 看升起（进度条在与 Tab 的分隔线上）→ 点 » 图标或右滑收成右边缘小半球 → 点按半球只暂停，或把半球拖出来成浮动球 → 拖到左边缘松手看它吸附成半球 → 把它拖到底部松手展开回 Dock，点书名展开播放器停止看下沉。或者直接点「动效演示」。看底栏随作用域：书架是书架 / 继续 / 设置三项，点书右侧 › 进详情立刻变成书内五项（目录 / 人物 / 配色 / 排版 / 听书，详情不选中人物），点底栏「人物」或详情人物整行进人物页仍是书内五项且「人物」高亮，返回详情还是书内五项，只有详情返回书架才恢复首页三项；在人物页直接点目录/配色/排版/听书都原地执行，不跳回首页或阅读器。进阅读器底部仍是播放器 + 同一条底栏的书内五项、没有胶囊盒子（章节 / 书签只在顶栏），点正文中央显隐顶栏与底栏内容、正文可上下滚动。换音色：在《海边小镇》人物页点任意角色的音色行 → 列表默认全部 → 点「筛选」选供应商 Fish Audio + 性别男声 → 确定后看图标 Tag，点 × 单独移除 → 点选一个音色，在底部确认栏点「应用音色」，看人物卡变成「临时更换 · 即时合成」，再打开可恢复默认；点《长安夜行》详情里的人物入口，看它只显示这本书的待生成状态、底栏仍是书内五项并高亮人物，不串到《海边小镇》、也不回首页底栏。点封面回原文：书架点播放 → 点书名展开播放器 → 点大封面，看它关闭展开层、回到阅读器当前句且播放不断、底栏是书内五项（播放条小封面同样可点）。配色统一：设置 → 配色，选一种（如墨绿夜）→ 回书架、进阅读器看整套同步，再点书内底栏「配色」确认选中项一致。设置与权限：设置里逐组看账号卡 / 外观 / 阅读 / 听书 / 书架服务，点「音色试听」试筛选 Tag，点「关于私有书架」滚动文章页再返回。管理平台（先在书架点播放，再进）：设置 → 管理平台，看底栏 morph 成概览 / 书库 / 任务 / 成员 / 服务、播放器位置不变 → 概览点待处理直达任务，失败任务点重试看进度自己走 → 书库点《长安夜行》直进章节列表，展开顶部「任务与库存总览」，看人物简介自动生成状态，去任务中心活动视图看等待原因与 blocked_by 实际任务 → 点一章进音频/分析/角色三标签，在角色标签给陈伯选声（全书角色详情，返回原章）→ 书库行尾「更多」看编辑/上下架/删除/权限 → 成员页看书籍分组与权限试算，邀请新成员默认无书籍权限 → 管理中把播放器收成半球、拖成浮动球，点按暂停，再点封面回原文，重新进管理看它回到原标签页 → 点「退出管理」恢复首页三项；最后用手机上方「演示角色」切到成员，确认管理平台入口完全消失、徽标变「成员」，再切回管理员。<b>全覆盖路径：</b>设置 → 密码与安全，逐卡点通行密钥/密码/OIDC/会话/记录与重新验证；书架点迁移横幅直达同一页；阅读器顶栏点菜单走侧栏/笔记本/AI 问书/选词/阅读器设置三页；展开播放器点「更多」走语速/定时（无离线下载），听另一本书看切换确认；进书库点书直进章节、行尾「更多」，任务活动/历史双视图点「详情」，服务三组逐组点音色与标签/模型与用量/系统维护——全程播放器都在底部 Dock 上。</div>
 
     <p class="foot">这是交互原型，书名、人物、正文与管理数据（成员、用量、任务、审计）均为虚构示例；播放进度、高亮与任务推进为前端模拟。管理端无插件管理 UI（服务端配置启用）；AI 每书分析政策等 contract 项后端有接口、现无 UI，原型只标注不 invent 入口。原型未改动 private-bookshelf 仓库。</p>
   </div>
@@ -1066,8 +1067,8 @@ function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 var BOOKS=[
  {id:0,title:"海边小镇",author:"林晚舟",grad:"linear-gradient(160deg,#1d7a68,#0d4a3e 70%)",progress:42,chapter:"第十二章 退潮之后",chapters:36,words:"28.4 万字",brief:"ready",policy:"all",intro:"台风过后的第三天，退潮的海滩上露出了一条没人见过的石路。守灯塔的老人说，那是小镇一百年前沉下去的老街。林小满沿着石路往海里走，听见了祖母年轻时的歌声——而祖母，已经三年没有开口说话了。"},
  {id:1,title:"长安夜行",author:"沈砚",grad:"linear-gradient(160deg,#5b4a8a,#2c2150 72%)",progress:18,chapter:"第七章 更鼓",chapters:58,words:"46.1 万字",brief:"none",policy:"all",intro:"宵禁之后，长安城里只有打更人和贼是醒着的。少年更夫阿九在第三通鼓里，敲出了一声不属于这座城的回响。"},
- {id:2,title:"山外山",author:"顾青崖",grad:"linear-gradient(160deg,#7a8a4a,#3d4a22 72%)",progress:67,chapter:"第二十一章 云梯",chapters:44,words:"35.7 万字",brief:"running",policy:"age",intro:"修了一辈子山路的老石匠，在最后一座山上遇见了年轻时的自己。两个人决定把剩下的路，一起修完。"},
- {id:3,title:"纸上灯火",author:"苏蔓",grad:"linear-gradient(160deg,#b06a3a,#6e3a1c 72%)",progress:5,chapter:"第二章 旧信",chapters:29,words:"19.2 万字",brief:"failed",briefErr:"BRIEF_MODEL_TIMEOUT",policy:"allowlist",intro:"旧书店的阁楼上有一箱没有寄出的信。每一封的收件人都是同一个人，寄信人却各不相同。"},
+ {id:2,title:"山外山",author:"顾青崖",grad:"linear-gradient(160deg,#7a8a4a,#3d4a22 72%)",progress:67,chapter:"第二十一章 云梯",chapters:44,words:"35.7 万字",brief:"running",hasOldBrief:true,policy:"age",intro:"修了一辈子山路的老石匠，在最后一座山上遇见了年轻时的自己。两个人决定把剩下的路，一起修完。"},
+ {id:3,title:"纸上灯火",author:"苏蔓",grad:"linear-gradient(160deg,#b06a3a,#6e3a1c 72%)",progress:5,chapter:"第二章 旧信",chapters:29,words:"19.2 万字",brief:"failed",briefErr:"BRIEF_MODEL_TIMEOUT",hasOldBrief:true,policy:"allowlist",intro:"旧书店的阁楼上有一箱没有寄出的信。每一封的收件人都是同一个人，寄信人却各不相同。"},
  {id:4,title:"雾桥",author:"陈默",grad:"linear-gradient(160deg,#4a6a8a,#22384e 72%)",progress:0,chapter:"第一章 起雾",chapters:33,words:"24.8 万字",brief:"none",policy:"all",intro:"每年立冬，江上的雾里会出现一座桥。走过桥的人都会忘记一件事——除了守桥的盲老人，他什么都记得。"}
 ];
 var CHAPTERS=["第一章 灯塔熄了","第二章 退潮的早晨","第三章 阿婆的歌","第四章 石路","第五章 旧渔网","第六章 周屿回来那天","第七章 盐仓","第八章 夜里的潮声","第九章 一封没有字的信","第十章 镇长的账本","第十一章 台风眼","第十二章 退潮之后","第十三章 海底老街","第十四章 祖母开口"];
@@ -1356,11 +1357,11 @@ function renderPeople(){
   /* brief 未就绪：降级列表（按对白量排序，身份简介为空），章节视图照常；绝不串书 */
   var deg=degradedChars(b,scope);
   sec.innerHTML=head+
-   '<div class="sec-title">人物 <span>降级列表 · 按对白量排序</span></div>'+
+   '<div class="sec-title">人物 <span>'+(b.hasOldBrief?"上一份简介继续展示 · 按对白量排序":"降级列表 · 按对白量排序")+'</span></div>'+
    deg.map(function(c){
     return '<div class="char-card"><div class="char-top"><span class="avatar" style="background:'+c.color+'">'+esc(c.name.slice(0,1))+'</span>'+
      '<div class="cmeta"><div class="cname">'+esc(c.name)+'<span>'+c.lines+' 句对白</span></div>'+
-     '<div class="cdesc">身份简介待人物简介就绪后显示。</div></div></div></div>';
+     '<div class="cdesc">'+(b.hasOldBrief?"上一份身份简介继续展示，新简介成功后替换。":"身份简介待人物简介就绪后显示。")+'</div></div></div></div>';
    }).join("")+'<div style="height:10px"></div>';
   sec.scrollTop=keepScroll;
   return;
@@ -1613,17 +1614,16 @@ function renderSettings(){
    导入是书库里的主按钮；角色配音在某本书的管理详情里（人物是书内内容，管理端也一样）；
    审计收进服务。播放器属于根视图：管理内展开/半球/浮动球形态与位置不变，
    管理浮层坐在 Dock 上方，不遮播放器与底栏——与书内同一套策略。
-   人物简介只有管理员明确触发（brief_status：none/running/ready/failed），
-   读者打开人物页不触发生成、不自动回填、不自动排队。 */
+   人物简介自动生成（brief_status 四态），无手动入口；pending/failed 有旧简介继续展示。 */
 var ADMIN_TABS=[
  ["overview","i-progress","概览"],["books","i-book","书库"],["tasks","i-task","任务"],
  ["members","i-people","成员"],["service","i-server","服务"]
 ];
 var BRIEF_META={
  ready:["人物简介已就绪","st-ok","读者在人物页能看到主要人物与身份简介。"],
- running:["人物简介生成中","st-run","正在生成，进度在任务中心；完成前读者看到降级列表。"],
- none:["人物简介未触发","st-wait","尚未生成。读者打开人物页不会触发生成，需要管理员在这里明确触发。"],
- failed:["人物简介生成失败","st-fail","上次生成失败，读者看到降级列表。可以重新触发。"]
+ running:["人物简介生成中","st-run","全书分析完成或有效角色合并后自动生成，进度在任务中心；有旧简介时读者继续看旧简介与语义边，新结果成功后才替换。"],
+ none:["人物简介待自动生成","st-wait","全书分析完成或有效角色合并后自动生成；存量已分析书会主动补生成（pending/ready 陆续出现），无需手动触发。"],
+ failed:["人物简介生成失败","st-fail","自动生成失败；有旧简介时读者继续看旧简介与语义边，状态作次要提示。"]
 };
 var MEMBERS=[
  {name:"无为",user:"@wuwei",role:"管理员",last:"现在",access:"管理员 · 全部分组",self:true,color:"#106454"},
@@ -1642,8 +1642,9 @@ var ADMIN_TASKS=[
  {id:1,kind:"brief",title:"人物简介生成",bookId:2,status:"running",progress:62,time:"今天 21:12"},
  {id:2,kind:"synth",title:"章节合成",bookId:0,status:"running",progress:34,time:"今天 21:05",detail:"第十二章 退潮之后 · 陈伯 · 第 42/126 句"},
  {id:3,kind:"brief",title:"人物简介生成",bookId:3,status:"failed",progress:18,time:"今天 19:40",err:"BRIEF_MODEL_TIMEOUT"},
- {id:4,kind:"synth",title:"章节合成",bookId:1,status:"queued",progress:0,time:"今天 21:20",waitReason:"同章互斥排队"},
- {id:7,kind:"synth",title:"自动补货",bookId:0,status:"queued",progress:0,time:"今天 21:24",waitReason:"账号并发上限"},
+ {id:4,kind:"synth",title:"章节合成",bookId:1,status:"queued",progress:0,time:"今天 21:20",waitReason:"同章互斥排队",blockedBy:2},
+ {id:7,kind:"synth",title:"自动补货",bookId:0,status:"queued",progress:0,time:"今天 21:24",waitReason:"账号并发上限",blockedBy:2},
+ {id:9,kind:"synth",title:"章节合成",bookId:1,status:"failed",progress:22,time:"今天 18:02",err:"TTS_TIMEOUT"},
  {id:8,kind:"synth",title:"章节合成",bookId:2,status:"done",progress:100,time:"昨天 20:10"},
  {id:5,kind:"import",title:"导入书籍",bookId:4,status:"done",progress:100,time:"昨天 22:14"},
  {id:6,kind:"analysis",title:"角色分析",bookId:0,status:"done",progress:100,time:"昨天 21:02"}
@@ -1651,21 +1652,21 @@ var ADMIN_TASKS=[
 var TASK_KIND={brief:["i-people","人物简介"],import:["i-upload","导入"],synth:["i-voice","合成"],analysis:["i-task","分析"]};
 var TASK_STATUS={running:["进行中","st-run"],queued:["排队中","st-wait"],failed:["失败","st-fail"],done:["已完成","st-ok"]};
 var AUDIT=[
- {time:"今天 21:12",who:"无为",what:"触发《山外山》人物简介生成"},
+ {time:"今天 21:12",who:"系统",what:"《山外山》分析完成，人物简介自动生成中"},
  {time:"今天 20:48",who:"师墓",what:"修改《海边小镇》陈伯的默认音色"},
  {time:"今天 19:40",who:"系统",what:"《纸上灯火》人物简介生成失败 · BRIEF_MODEL_TIMEOUT"},
  {time:"昨天 22:14",who:"无为",what:"导入《雾桥》到书库"},
  {time:"昨天 20:31",who:"无为",what:"邀请小周加入，角色为成员"},
  {time:"前天 21:56",who:"师墓",what:"把《纸上灯火》加入家人书单分组"}
 ];
-var nextTaskId=9;
+var nextTaskId=10;
 function activeBooks(){return BOOKS.filter(function(b){return !b.deleted})}
 function auditAdd(what){AUDIT.unshift({time:"刚刚",who:"无为",what:what})}
 function failedTasks(){return ADMIN_TASKS.filter(function(t){return t.status==="failed"})}
 function runningTasks(){return ADMIN_TASKS.filter(function(t){return t.status==="running"||t.status==="queued"})}
 function briefPending(){return activeBooks().filter(function(b){return b.brief==="none"})}
 function adminTodoCount(){
- return failedTasks().length+briefPending().length+
+ return failedTasks().length+
   PROVIDERS.filter(function(p){return p.status==="未配置"}).length;
 }
 function todayUsage(){return PROVIDERS.reduce(function(n,p){return n+p.today},0)}
@@ -1690,12 +1691,6 @@ function admOverview(){
   '<span class="todo-ic">'+icon("i-alert",19)+'</span><span class="todo-meta">'+
   '<span class="todo-name" style="display:block">'+failedTasks().length+' 个任务失败</span>'+
   '<span class="todo-desc" style="display:block">《纸上灯火》人物简介生成超时，可在任务中心重试</span></span>'+
-  icon("i-chev-r",19)+'</button>';
- if(briefPending().length)rows+=
-  '<button class="todo-row" data-act="adm-todo" data-v="books" aria-label="查看人物简介未触发的书">'+
-  '<span class="todo-ic soft">'+icon("i-people",19)+'</span><span class="todo-meta">'+
-  '<span class="todo-name" style="display:block">'+briefPending().length+' 本书人物简介未触发</span>'+
-  '<span class="todo-desc" style="display:block">'+briefPending().map(function(b){return "《"+esc(b.title)+"》"}).join("、")+' · 需管理员明确触发，读者打开不会生成</span></span>'+
   icon("i-chev-r",19)+'</button>';
  rows+=
   '<button class="todo-row" data-act="adm-todo" data-v="service" aria-label="查看未配置的 TTS 供应商">'+
@@ -1759,18 +1754,16 @@ function admBookDetail(){
  var grid=titles.map(function(c,i){
   var st=states[i%states.length];
   var cls=st==="已合成"?"st-ok":st==="失败"?"st-fail":st.indexOf("合成中")===0?"st-run":"st-wait";
-  return '<button class="fchip" data-act="fx-page" data-v="chapterDetail" aria-label="'+esc(c)+'，'+st+'，打开章节详情">'+esc(c)+' <span class="st '+cls+'">'+st+'</span></button>';
+  return '<button class="fchip" data-act="fx-chapter" data-v="'+b.id+':'+i+'" aria-label="'+esc(c)+'，'+st+'，打开章节详情">'+esc(c)+' <span class="st '+cls+'">'+st+'</span></button>';
  }).join("");
  var bookTasks=ADMIN_TASKS.filter(function(t){return t.bookId===b.id});
  var taskRows=bookTasks.length?bookTasks.map(function(t){
   var st=TASK_STATUS[t.status];
   return '<div class="adm-row"><span class="adm-meta"><span class="adm-name">'+esc(t.title)+'<span class="st '+st[1]+'">'+st[0]+'</span></span>'+
    '<span class="adm-desc" style="display:block">'+esc(t.time)+(t.waitReason?" · 等待原因："+esc(t.waitReason):"")+(t.err?" · "+esc(t.err):"")+'</span></span>'+
-   '<button class="adm-act" data-act="fx-page" data-v="taskDetail" aria-label="查看'+esc(t.title)+'任务详情">详情</button></div>';
+   '<button class="adm-act" data-act="fx-task-detail" data-v="'+t.id+'" aria-label="查看任务 #'+t.id+' '+esc(t.title)+'详情">详情</button>'+'</div>';
  }).join(""):'<p class="adm-card-note" style="padding:12px 16px">本书当前没有活动任务。</p>';
- var briefBtn=b.brief==="running"
-  ?'<button class="adm-act" disabled aria-label="人物简介生成中">生成中</button>'
-  :'<button class="adm-act" data-act="adm-brief-trigger" aria-label="触发《'+esc(b.title)+'》人物简介">'+(b.brief==="none"?"触发生成":"重新生成")+'</button>';
+ var briefBtn='<span class="st st-wait">自动生成 · 无手动入口</span>';
  return admBack("书库","adm-back")+
   '<div class="detail-head" style="padding-top:2px">'+coverHTML(b,"md")+
    '<div class="dmeta" style="padding-top:0"><h2 style="font-size:22px">'+esc(b.title)+'</h2>'+
@@ -1797,7 +1790,7 @@ function admBookDetail(){
     briefBtn+'</div></div>'+
   '<div class="set-title">章节</div><div class="set-group">'+
    titles.map(function(c,i){
-    return '<div class="adm-row"><button class="adm-main" data-act="fx-page" data-v="chapterDetail" aria-label="打开'+esc(c)+'，音频分析角色三标签">'+
+    return '<div class="adm-row"><button class="adm-main" data-act="fx-chapter" data-v="'+b.id+':'+i+'" aria-label="打开'+esc(c)+'，音频分析角色三标签">'+
      '<span class="adm-meta"><span class="adm-name">'+esc(c)+'</span>'+
      '<span class="adm-desc" style="display:block">'+states[i%states.length]+'</span></span>'+icon("i-chev-r",19)+'</button></div>';
    }).join("")+'</div>'+
@@ -1809,9 +1802,9 @@ function admTasks(){
   var active=t.status==="running"||t.status==="queued";
   if(view==="active"&&!active)return false;
   if(view==="history"&&active)return false;
-  if(S.taskFilter==="failed")return t.status==="failed";
+  if(S.taskFilter==="failed"&&t.status!=="failed")return false;
   if(S.taskBook!=null&&t.bookId!==S.taskBook)return false;
-  if(S.taskBlockedBy&&!(t.waitReason&&t.waitReason.indexOf(S.taskBlockedBy)>-1))return false;
+  if(S.taskBlockedBy!=null&&t.blockedBy!==S.taskBlockedBy)return false;
   return true;
  });
  var rows=list.length?list.map(function(t){
@@ -1820,15 +1813,16 @@ function admTasks(){
    '<span class="adm-meta"><span class="adm-name">'+esc(t.title)+'<span class="st '+st[1]+'">'+st[0]+'</span></span>'+
    '<span class="adm-desc" style="display:block">《'+esc(b?b.title:"已删除")+'》 · '+esc(t.time)+
     (t.detail?" · "+esc(t.detail):"")+
-    (t.waitReason?" · 等待原因："+esc(t.waitReason):"")+
+    (t.waitReason?" · 等待原因："+esc(t.waitReason)+(t.blockedBy?" · blocked_by=#"+t.blockedBy:""):"")+
     (t.status==="failed"&&t.err?" · "+esc(t.err):"")+'</span>'+
    (t.status==="running"?'<span class="pbar" style="display:block"><i style="width:'+t.progress+'%"></i></span>':"")+
    '</span>'+
-   (t.status==="failed"?'<button class="adm-act" data-act="adm-retry" data-v="'+t.id+'" aria-label="重试'+esc(t.title)+'">重试</button>':"")+
+   (t.status==="failed"?'<button class="adm-act" data-act="adm-retry" data-v="'+t.id+'" aria-label="重试任务 #'+t.id+' '+esc(t.title)+'">重试</button>':"")+
+   '<button class="adm-act" data-act="fx-task-detail" data-v="'+t.id+'" aria-label="查看任务 #'+t.id+' '+esc(t.title)+'详情">详情</button>'+
    '</div>';
  }).join(""):'<div class="empty">这个视图下没有任务。</div>';
  var paramNote=(S.taskBook!=null||S.taskBlockedBy)
-  ?'<p class="adm-card-note" style="margin:10px 20px 0;padding:0">已按参数筛选'+(S.taskBook!=null?" book=《"+esc(BOOKS[S.taskBook].title)+"》":"")+(S.taskBlockedBy?" blocked_by="+esc(S.taskBlockedBy):"")+' <button class="adm-act" data-act="adm-task-clear-params" aria-label="清除任务筛选参数">清除</button></p>':"";
+  ?'<p class="adm-card-note" style="margin:10px 20px 0;padding:0">已按参数筛选'+(S.taskBook!=null?" book=《"+esc(BOOKS[S.taskBook].title)+"》":"")+(S.taskBlockedBy?" blocked_by=#"+S.taskBlockedBy:"")+' <button class="adm-act" data-act="adm-task-clear-params" aria-label="清除任务筛选参数">清除</button></p>':"";
  return admHead("任务","活动 / 历史双视图 · 等待与阻塞原因如实显示")+
   '<div class="adm-chips" role="group" aria-label="任务视图">'+
    [["active","活动"],["history","历史"]].map(function(f){
@@ -1836,10 +1830,10 @@ function admTasks(){
     return '<button class="fchip'+(view===f[0]?" on":"")+'" data-act="adm-task-view" data-v="'+f[0]+'" aria-pressed="'+(view===f[0])+'">'+f[1]+" "+n+'</button>';
    }).join("")+
    '<button class="fchip'+(S.taskFilter==="failed"?" on":"")+'" data-act="adm-task-filter" data-v="failed" aria-pressed="'+(S.taskFilter==="failed")+'">只看失败</button>'+
-   '<button class="fchip" data-act="adm-task-blocked" data-v="同章互斥" aria-label="按阻塞原因筛选：同章互斥">blocked_by 同章互斥</button>'+
+   '<button class="fchip" data-act="adm-task-blocked" data-v="2" aria-label="按实际阻塞任务筛选：blocked_by 任务 2">blocked_by #2</button>'+
   '</div>'+paramNote+
   '<div class="set-group">'+rows+'</div>'+
-  '<p class="adm-card-note" style="margin:14px 20px 0;padding:0">人物简介不会自动排队：只有管理员明确触发，才会出现在这里。reprocess 提交后入队排队，等待与阻塞原因在这里看。</p>';
+  '<p class="adm-card-note" style="margin:14px 20px 0;padding:0">人物简介在全书分析完成或有效角色合并后自动生成（存量已分析书主动补生成），任务会出现在这里；无手动触发入口。reprocess 提交后入队排队，blocked_by 传实际占用资源的任务 ID，点击可查看该任务。筛选条件取交集。</p>';
 }
 function admMembers(){
  return admHead("成员","共 "+MEMBERS.length+" 人 · 成员范围 + 书籍分组授权")+
@@ -2004,7 +1998,7 @@ function openImportSheet(){
   '<input class="adm-input" id="importTitle" type="text" placeholder="选择文件后自动填写，可修改" autocomplete="off">'+
   '<label class="adm-label" for="importAuthor">作者</label>'+
   '<input class="adm-input" id="importAuthor" type="text" placeholder="作者" autocomplete="off">'+
-  '<p class="adm-card-note" style="padding:12px 0 18px">导入与章节解析在任务中心跑进度；人物简介不会自动生成。入库后默认无成员可读，在书籍分组里授权后成员才看得到。</p>'+
+  '<p class="adm-card-note" style="padding:12px 0 18px">导入与章节解析在任务中心跑进度；全书分析完成后人物简介自动生成，无需手动触发。入库后默认无成员可读，在书籍分组里授权后成员才看得到。</p>'+
   '<button class="adm-btn primary" data-act="adm-import-start">开始导入</button>'+
   '<button class="adm-btn ghost" data-act="admin-sheet-close">取消</button></div>',
   "导入书籍");
@@ -2014,12 +2008,12 @@ function openInviteSheet(){
   '<div class="adm-sheet-scroll">'+
   '<span class="adm-label">链接有效期</span>'+
   '<div class="seg adm-seg" role="group" aria-label="邀请链接有效期" id="inviteDaysSeg">'+
-   [["7","7 天"],["30","30 天"]].map(function(o){
+   [["1","1 天"],["3","3 天"],["7","7 天（最长）"]].map(function(o){
     return '<button data-act="adm-invite-days" data-v="'+o[0]+'" class="'+(S.inviteDays===o[0]?"on":"")+'" aria-pressed="'+(S.inviteDays===o[0])+'">'+o[1]+'</button>';
    }).join("")+'</div>'+
   '<span class="adm-label">邀请链接</span>'+
   '<div class="link-box" id="inviteLink">https://bookshelf.example.com/invite/原型示例链接</div>'+
-  '<p class="adm-card-note" style="padding:12px 0 18px">新成员默认是「成员」角色且无书籍权限，看不到管理平台；加入后再由管理员单独授权书籍。</p>'+
+  '<p class="adm-card-note" style="padding:12px 0 18px">邀请最长 7 天，只能加入为普通成员（无管理员选项），且默认无书籍权限；加入后再由管理员单独授权。签发邀请须走管理员验证流程。</p>'+
   '<button class="adm-btn primary" data-act="adm-invite-copy">'+icon("i-copy",18)+'复制邀请链接</button>'+
   '<button class="adm-btn ghost" data-act="admin-sheet-close">关闭</button></div>',
   "邀请成员");
@@ -2050,14 +2044,6 @@ function openEditBookSheet(){
   '<button class="adm-btn primary" data-act="adm-edit-save">保存</button>'+
   '<button class="adm-btn ghost" data-act="admin-sheet-close">取消</button></div>',
   "编辑元数据");
-}
-function triggerBrief(b){
- b.brief="running";delete b.briefErr;
- ADMIN_TASKS.unshift({id:nextTaskId++,kind:"brief",title:"人物简介生成",bookId:b.id,
-  status:"running",progress:4,time:"刚刚"});
- auditAdd("触发《"+b.title+"》人物简介生成");
- toast("《"+b.title+"》人物简介已开始生成 · 进度在任务中心");
- renderAdmin();renderDock();
 }
 
 /* ---------- 根视图：Tab Dock + 播放器形态状态机 ---------- */
@@ -2703,7 +2689,7 @@ document.addEventListener("click",function(e){
  }
  else if(act==="adm-task-filter"){S.taskFilter=S.taskFilter==="failed"?"all":"failed";if(S.taskFilter==="failed")S.taskView="history";renderAdmin()}
  else if(act==="adm-task-view"){S.taskView=v;renderAdmin()}
- else if(act==="adm-task-blocked"){S.taskView="active";S.taskBlockedBy=v;renderAdmin()}
+ else if(act==="adm-task-blocked"){S.taskView="active";S.taskBlockedBy=parseInt(v,10);renderAdmin()}
  else if(act==="adm-task-clear-params"){S.taskBook=null;S.taskBlockedBy=null;renderAdmin()}
  else if(act==="adm-retry"){
   var rt=ADMIN_TASKS.filter(function(t){return t.id===parseInt(v,10)})[0];
@@ -2714,14 +2700,12 @@ document.addEventListener("click",function(e){
    toast("已重新排队 · "+rt.title);renderAdmin();renderDock();
   }
  }
- else if(act==="adm-brief-trigger"){triggerBrief(BOOKS[S.adminBook])}
  else if(act==="adm-cast"){openAdminVoiceSheet(parseInt(v,10))}
  else if(act==="adm-member-role"){
   var mb=MEMBERS[S.adminMember];
   if(mb.self&&v!=="管理员"){toast("不能把自己降为成员");return}
   if(mb.role!==v){
-   mb.role=v;auditAdd("把"+mb.name+"的角色改为"+v);
-   toast(mb.name+"已改为"+v);renderAdmin();
+   fxConfirm({title:"更改 "+mb.name+" 的角色",desc:"角色改为「"+v+"」须走管理员验证流程（AdminConfirm）。取消不执行。",label:"继续验证",verify:"admin",after:function(){mb.role=v;auditAdd("把"+mb.name+"的角色改为"+v+"（管理员验证后）");toast(mb.name+"已改为"+v);renderAdmin()}});
   }
  }
  else if(act==="adm-delete-book"){
@@ -2769,7 +2753,7 @@ document.addEventListener("click",function(e){
   auditAdd("导入《"+it+"》到书库");
   closeAdminSheet();renderShelf();
   S.taskFilter="all";gotoAdminTab("tasks");
-  toast("《"+it+"》导入中 · 入库后在书籍分组授权，人物简介需手动触发");
+  toast("《"+it+"》导入中 · 入库后在书籍分组授权；全书分析完成后人物简介自动生成");
  }
  else if(act==="adm-invite-open"){openInviteSheet()}
  else if(act==="adm-invite-days"){
@@ -2779,7 +2763,7 @@ document.addEventListener("click",function(e){
   });
  }
  else if(act==="adm-invite-copy"){
-  auditAdd("生成"+S.inviteDays+"天有效的成员邀请链接");
+  auditAdd("生成"+S.inviteDays+"天有效的普通成员邀请链接（管理员验证后签发）");
   toast("邀请链接已复制（原型模拟）· "+S.inviteDays+" 天有效");
  }
  else if(act==="adm-provider"){openProviderSheet(parseInt(v,10))}
@@ -2986,12 +2970,11 @@ function briefStatusLabel(b){
 function briefStatusBanner(b,scope){
  var st=briefStatus(b),txt={
   ready:"brief_status = ready："+(scope==="chapter"?"本章出场人物与关系":"全书主要人物与关系")+"已就绪，不设门槛直接给；书架、继续、通知、播放器与搜索不会主动推送人物关系。",
-  pending:"brief_status = pending：简介生成中，先看降级列表（按对白量排序，身份简介为空）。读者打开人物页不会触发生成。",
-  failed:"brief_status = failed"+(b.briefErr?"（"+b.briefErr+"）":"")+"：生成失败，先看降级列表。失败只给错误码，不露内部细节。",
-  not_triggered:"brief_status = not_triggered：尚未触发。只能由管理员在完整分析后明确触发，不自动回填、不自动排队；先看降级列表。"
+  pending:"brief_status = pending：简介自动生成中"+(b.hasOldBrief?"，继续展示上一份简介与语义边，新结果成功后才替换；状态作次要提示。":"，先看降级列表（按对白量排序）。"),
+  failed:"brief_status = failed"+(b.briefErr?"（"+b.briefErr+"）":"")+"：自动生成失败"+(b.hasOldBrief?"，继续展示上一份简介与语义边，不退回降级名单；状态作次要提示。":"，先看降级列表。失败只给错误码，不露内部细节。"),
+  not_triggered:"brief_status = not_triggered：待自动生成——全书分析完成或有效角色合并后自动生成，存量已分析书主动补生成；无手动触发入口。先看降级列表。"
  }[st];
- return '<div class="fx-banner'+(st==="failed"?" warn":"")+'" style="margin-top:14px">'+esc(txt)+
-  (S.role==="admin"&&st!=="ready"?'<button class="adm-btn ghost" data-act="fx-page" data-v="briefTrigger">管理员：触发人物简介</button>':"")+'</div>';
+ return '<div class="fx-banner'+(st==="failed"?" warn":"")+'" style="margin-top:14px">'+esc(txt)+'</div>';
 }
 var DEGRADED={1:[["阿九",412],["更夫老吴",268],["巡夜校尉",191],["卖酒娘子",97]],
  2:[["老石匠",356],["年轻石匠",301],["山下货郎",88]],3:[["苏蔓",289],["寄信人甲",176],["阁楼房东",64]],
@@ -3024,7 +3007,7 @@ function ACTROW(name,desc,label,act,danger){return {t:"actrow",name:name,desc:de
 var FX={stack:[],state:{},tab:{},pendingVoice:null,voiceQuery:"",voiceScope:"全部",
  switchTarget:null,aiQuote:true,loginHistoryFail:false,adminBookPage:1,
  admBookFilter:{status:"全部",cat:"全部",age:"全部",format:"全部"},
- admTaskFilter:{cat:"全部",type:"全部",book:"全部"},memberQuery:"",memberPending:false};
+ admTaskFilter:{cat:"全部",type:"全部",book:"全部"},memberQuery:"",memberPending:false,selChapter:{book:0,idx:11},selChar:0,selCharObj:null,selTask:2};
 function fxKey(page,si,ri,row){return page+"|"+si+"|"+ri+"|"+(row.name||row.label||row.k||"")}
 function fxVal(key,def){return FX.state.hasOwnProperty(key)?FX.state[key]:def}
 
@@ -3156,6 +3139,7 @@ function fxConfirm(opts){
   '<div class="confirm-title">'+esc(opts.title)+'</div>'+
   '<p class="confirm-desc">'+opts.desc+'</p>'+
   (opts.extraHTML||"")+
+  (opts.verify==="admin"&&FX.state.noLocalVerify?'<div class="fx-banner warn" style="margin:0 0 14px"><b>强提醒（单处）：</b>当前账号没有本站 Passkey、也没有本地密码。点下方原业务确认即执行并记审计，不再弹第二次确认；建议尽快添加 Passkey 或设置本地密码。</div>':"")+
   '<button class="adm-btn '+(opts.danger?"solid-danger":"primary")+'" data-act="fx-confirm-ok"'+(opts.needInput?' id="fxConfirmBtn" disabled':"")+'>'+esc(opts.label||"确认")+'</button>'+
   '<button class="adm-btn ghost" data-act="fx-confirm-cancel">取消</button></div>',opts.title);
 }
@@ -3169,7 +3153,7 @@ function fxVerifyStep(){
   '<b>取消不会执行</b>刚才的操作。</p>'+
   (admin&&FX.state.noLocalVerify?'<div class="fx-banner warn" style="margin:0 0 14px"><b>强提醒：</b>当前账号没有本站 Passkey、也没有本地密码。本次将按原业务确认执行并记审计；建议尽快添加 Passkey 或设置本地密码。</div>':"")+
   (admin&&FX.state.noLocalVerify
-   ?'<button class="adm-btn primary" data-act="fx-verify-ok">我已知晓，确认执行并记审计</button>'
+   ?'<button class="adm-btn primary" data-act="fx-verify-ok">确认执行并记审计</button>'
    :'<button class="adm-btn primary" data-act="fx-verify-ok">'+icon("i-key",19)+'使用本站 Passkey 验证</button>'+
     '<button class="adm-btn ghost" data-act="fx-verify-ok">使用本地密码验证</button>')+
   (admin?"":'<button class="adm-btn ghost" data-act="fx-verify-ok">使用统一账号验证</button>')+
@@ -3190,6 +3174,10 @@ function fxDo(act,el){
  else if(kind==="toast"){fxCloseSheet();toast(arg)}
  else if(kind==="back"){fxCloseSheet();fxBack()}
  else if(kind==="close"){fxCloseAll()}
+ else if(kind==="fx"&&arg.indexOf("chapterOpen:")===0){var cp=arg.split(":");FX.selChapter={book:parseInt(cp[1],10),idx:parseInt(cp[2],10)};S.adminBook=FX.selChapter.book;fxCloseSheet();fxOpen("chapterDetail")}
+ else if(kind==="fx"&&arg.indexOf("roleOpen:")===0){var ri=parseInt(arg.split(":")[1],10);FX.selChar=ri;var rb=BOOKS[(FX.selChapter||{}).book||0];FX.selCharObj=rb&&rb.id!==0&&DEGRADED[rb.id]&&DEGRADED[rb.id][ri]?{name:DEGRADED[rb.id][ri][0],role:"主要人物",desc:"全书角色详情选声，完成后返回原章。"}:CHARS[ri];fxCloseSheet();fxOpen("roleDetail")}
+ else if(kind==="fx"&&arg.indexOf("taskOpen:")===0){FX.selTask=parseInt(arg.split(":")[1],10);fxCloseSheet();fxOpen("taskDetail")}
+ else if(kind==="fx"&&arg.indexOf("taskControl:")===0){FXACT.taskControl(arg.split(":")[1])}
  else if(kind==="fx"&&FXACT[arg])FXACT[arg](el);
 }
 
@@ -3341,7 +3329,7 @@ inviteJoin:{t:"邀请加入",sub:"用邀请链接创建你的私有书架账号"
   B("加入私有书架","fx:loginSubmit","primary")
  ])
 ]},
-inviteActivate:{t:"邀请激活",sub:"管理员为你补办了凭据，激活后即可登录",secs:[
+inviteActivate:{t:"邀请激活",sub:"指定成员激活链接 · 最长 60 分钟，激活后即可登录",secs:[
  SEC("激活账号",[
   INFO("待激活账号","@xiaozhou · 补办于今天 19:20","","i-key"),
   SEG("登录方式",[["password","设密码"],["passkey","通行密钥"]],"passkey"),
@@ -3350,7 +3338,7 @@ inviteActivate:{t:"邀请激活",sub:"管理员为你补办了凭据，激活后
   B("激活并登录","fx:loginSubmit","primary")
  ])
 ]},
-inviteRecover:{t:"邀请恢复",sub:"用恢复链接替换旧凭据",secs:[
+inviteRecover:{t:"邀请恢复",sub:"指定成员恢复链接 · 最长 60 分钟，用恢复链接替换旧凭据",secs:[
  SEC("恢复账号",[
   BAN("<b>替换旧凭据：</b>完成恢复后，旧密码 / 旧通行密钥立即失效，<b>全部会话退出</b>，所有设备都要重新登录。",true),
   IN("用户名","wuwei"),
@@ -3628,23 +3616,43 @@ timerPage:{t:"睡眠定时",sub:"到时自动暂停，进度保留",secs:[
   B("应用定时","fx:timerApply","primary")
  ])
 ]},
-briefTrigger:{t:"人物简介触发",sub:"仅管理员、完整分析后手动触发；读者打开人物页不生成",secs:[
+briefTrigger:{t:"人物简介（自动生成）",sub:"无手动触发入口：分析完成或有效角色合并后自动生成",secs:[
  SEC("brief_status 四态",[
   KV("ready","简介就绪，读者看主要人物与身份简介"),
-  KV("not_triggered","未触发，读者看降级列表"),
-  KV("pending","生成中，读者看降级列表，进度在任务中心"),
-  KV("failed","生成失败，只给错误码，读者看降级列表")
+  KV("not_triggered","待自动生成，读者看降级列表"),
+  KV("pending","自动生成中；有旧简介继续展示旧简介与语义边"),
+  KV("failed","自动生成失败；有旧简介继续展示，不退回降级名单")
  ]),
- SEC("触发",[
-  INFO("前置条件","全书完整分析已完成","已满足","i-shield"),
-  NOTE("费用边界：不自动回填、不自动排队、读者打开不触发。触发即产生一次模型调用费用。"),
-  B("触发人物简介生成","fx:briefTriggerDo","primary")
+ SEC("自动生成",[
+  INFO("触发条件","全书分析完成，或有效角色合并后","自动","i-shield"),
+  NOTE("存量已分析书主动补生成，pending/ready 会陆续出现。概览、章节、更多、读者页、导入等处均无手动操作入口。"),
+  B("知道了","back","primary")
  ])
 ]}
 };
 
 /* ---------- 管理端全覆盖页面 ---------- */
 function admBook(){return BOOKS[S.adminBook]||BOOKS[0]}
+function selTaskObj(){return ADMIN_TASKS.filter(function(t){return t.id===FX.selTask})[0]||ADMIN_TASKS[0]}
+function taskDetailDef(){var t=selTaskObj();var b=BOOKS[t.bookId];var st=TASK_STATUS[t.status];
+ return {t:"任务详情 #"+t.id,sub:t.title+" · 绑定所选任务 ID "+t.id,secs:[
+ SEC("字段",[
+  KV("任务 ID","#"+t.id),KV("任务",t.title),KV("书籍",b?"《"+b.title+"》":"已删除"),
+  KV("状态",st[0]+(t.status==="running"?" "+t.progress+"%":"")),
+  KV("创建时间",t.time),
+  t.detail?KV("具体进度",t.detail):KV("进度",t.progress+"%"),
+  t.waitReason?KV("等待原因",t.waitReason+(t.blockedBy?" · blocked_by=#"+t.blockedBy+"（实际占用资源的任务）":"")):KV("等待原因","无"),
+  t.err?KV("错误码",t.err):KV("错误码","无"),
+  t.blockedBy?ACTROW("查看阻塞任务 #"+t.blockedBy,"正在占用资源的任务","查看","fx:taskOpen:"+t.blockedBy):NOTE("无阻塞任务。"),
+  ACTROW("源跳转","跳到《"+(b?b.title:"")+"》的管理详情","打开","fx:taskSource")
+ ]),
+ SEC("控制（绑定任务 #"+t.id+"）",[
+  ACTROW("暂停 / 恢复","只作用于任务 #"+t.id,"暂停","fx:taskControl:pause"),
+  ACTROW("重试","只重试任务 #"+t.id,"重试","fx:taskControl:retry"),
+  ACTROW("结果未知时重试","状态不明时重试需确认，避免重复计费","确认重试","confirm:retryUnknown"),
+  ACTROW("取消任务","只取消任务 #"+t.id,"取消","fx:taskControl:cancel",true)
+ ])
+ ]}}
 Object.assign(FXPAGES,{
 navMapping:{t:"导航映射",sub:"五项底栏：概览 / 书库 / 任务 / 成员 / 服务",secs:[
  SEC("映射",[
@@ -3699,7 +3707,7 @@ bookMore:function(){var b=admBook();return {t:"《"+b.title+"》更多操作",su
   L("人物配音","castList","启用、替补、自动匹配","i-people"),
   L("读者权限检查","bookReaderPerm","选成员看排除原因","i-shield"),
   L("书籍分组授权","bookGroups","组内选书、授权成员","i-people"),
-  L("人物简介触发","briefTrigger","brief_status 四态，仅管理员","i-people"),
+  L("人物简介（自动生成）","briefTrigger","brief_status 四态，无手动入口","i-people"),
   ACTROW("永久删除","输入完整书名确认，不可撤销","删除","page:deleteBookFull",true)
  ])]}},
 editBookFull:function(){var b=admBook();return {t:"编辑资料",sub:"《"+b.title+"》完整表单，含封面",secs:[
@@ -3748,7 +3756,7 @@ manualEntry:{t:"手动录入",sub:"多章块录入、预览分章、入库范围
  SEC("入库",[
   SEG("入库范围",[["all","全部章块"],["filled","仅已填正文"]],"all"),
   B("预览分章","page:importPreview"),
-  B("确认入库","toast:已入库 · 人物简介需手动触发（原型模拟）","primary")
+  B("确认入库","toast:已入库 · 分析完成后人物简介自动生成（原型模拟）","primary")
  ])
 ]},
 importFull:{t:"导入书籍",sub:"单本 / 批量、编码、粘贴正文、队列管理",secs:[
@@ -3891,14 +3899,18 @@ chapterList:{t:"章节列表",sub:"只显示章节标题 · 搜索、状态筛�
   ACTROW("定位最近收听","第十二章 退潮之后 · 38%","定位","toast:已定位到最近收听章（原型模拟）")
  ]),
  SEC("章节",CHAPTERS.slice(8,14).map(function(c,i){
-  return ACTROW(c,["已合成","已合成","合成中 62%","已合成","未合成","失败"][i],"详情","page:chapterDetail");
+  return {t:"actrow",name:c,desc:["已合成","已合成","合成中 62%","已合成","未合成","失败"][i],label:"详情",act:"fx:chapterOpen:"+(S.adminBook)+":"+(i+8)};
  }))
 ]},
-chapterDetail:{t:"章节详情",sub:"第十二章 退潮之后 · 上下章切换",
+chapterDetail:function(){var sc=FX.selChapter||{book:S.adminBook,idx:11};var b=BOOKS[sc.book]||admBook();var titles=admChapterTitles(b);var idx=Math.min(sc.idx,titles.length-1);var title=titles[idx];
+ var roles=b.id===0?CHARS.slice(0,4).map(function(c,i){return {name:c.name,desc:"本章台词 "+(18-i*3)+" 句 · "+(voiceById(c.defaultVoice)?voiceById(c.defaultVoice).name:"待分配")+" · 后端默认",idx:i}})
+  :(DEGRADED[b.id]||[]).map(function(x,i){return {name:x[0],desc:"本章台词 "+Math.round(x[1]/10)+" 句 · 后端默认",idx:i}});
+ return {t:"章节详情",sub:"《"+b.title+"》 · "+title+" · 章节 ID "+b.id+":"+idx+" · 上下章切换",
  tabs:[["audio","音频"],["analysis","分析"],["cast","角色"]],secs:[
  SEC("章节",[
-  ACTROW("上一章","第十一章 台风眼","打开","toast:已打开上一章（原型模拟）"),
-  ACTROW("下一章","第十三章 海底老街","打开","toast:已打开下一章（原型模拟）")
+  KV("所选章节",title+"（绑定所选章节 ID，不固定示例章）"),
+  ACTROW("上一章",idx>0?titles[idx-1]:"已是第一章","打开","fx:chapterOpen:"+b.id+":"+Math.max(0,idx-1)),
+  ACTROW("下一章",idx<titles.length-1?titles[idx+1]:"已是最后一章","打开","fx:chapterOpen:"+b.id+":"+Math.min(titles.length-1,idx+1))
  ]),
  SEC("音频",[
   INFO("本章音频","18:24 · 分角色合成 · 已生成","就绪","i-voice"),
@@ -3908,18 +3920,16 @@ chapterDetail:{t:"章节详情",sub:"第十二章 退潮之后 · 上下章切�
   ACTROW("删除本章音频","删除后听书需重新合成","删除","confirm:delChapterAudio",true)
  ],"","audio"),
  SEC("分析台词",[
-  ACTROW("林小满「老街回来了。」","语气：惊讶","查看","page:chapterLines"),
-  ACTROW("陈伯「什么老街？」","语气：平静","查看","page:chapterLines"),
-  L("全部台词与语气标签","chapterLines","","i-list")
+  L("全部台词与语气标签","chapterLines","","i-list"),
+  NOTE("台词绑定所选章节："+title)
  ],"","analysis"),
- SEC("本章角色（按本章出场去重）",[
-  ACTROW("林小满","本章台词 18 句 · 青衣 · 后端默认","选声","page:roleDetail"),
-  ACTROW("陈伯","本章台词 11 句 · 沧桑 · 后端默认","选声","page:roleDetail"),
-  ACTROW("旁白","本章台词 26 句 · 温润女声","选声","page:roleDetail"),
-  NOTE("点角色进全书角色详情选声，选完返回本章；同一角色本章只出现一次。"),
+ SEC("本章角色（按本章出场去重）",roles.map(function(r){
+  return ACTROW(r.name,r.desc,"选声","fx:roleOpen:"+r.idx);
+ }).concat([
+  NOTE("点角色进全书角色详情选声，选完返回原章（"+title+"）；同一角色本章只出现一次。"),
   L("全书人物配音","castList","启用、替补、自动匹配","i-voice")
- ],"","cast")
-]},
+ ]),"","cast")
+ ]}},
 chapterLines:{t:"章节分析台词",sub:"逐句台词、说话人与语气标签",secs:[
  SEC("台词",[
   KV("林小满 · 惊讶","「老街回来了。」"),
@@ -3938,14 +3948,13 @@ rangeSelect:{t:"范围选择",sub:"只用章节标题、最近收听章与连续
   B("确认范围","back","primary")
  ])
 ]},
-reprocess:{t:"重新处理（reprocess）",sub:"模式、用量预览、费用勾选；提交后入队排队",secs:[
+reprocess:{t:"重新处理（reprocess）",sub:"模式、用量预览（无费用勾选）；提交后入队排队",secs:[
  SEC("模式",[
   SEG("模式",[["audio","只重合成音频"],["analysis","只重分析"],["both","分析+音频"]],"audio"),
   L("选择范围","rangeSelect","本章 / 连续 / 全书","i-list")
  ]),
  SEC("用量与费用",[
-  KV("预计用量","约 1,240 句 · TTS 约 ¥3.8（原型示例）"),
-  CK("我确认产生上述费用","勾选后才能开始",false),
+  KV("预计用量","约 1,240 句 · TTS 约 ¥3.8（原型示例，无额外费用勾选）"),
   NOTE("提交后入队排队，不在创建期拦截冲突；等待与阻塞原因在任务中心查看。"),
   B("开始重新处理","fx:reprocessStart","primary")
  ])
@@ -3959,12 +3968,15 @@ castList:{t:"人物配音",sub:"搜索、别名标签、当前音色、换声试
  ]),
  SEC("角色",CHARS.map(function(c,i){
   var v=voiceById(c.defaultVoice);
-  return ACTROW(c.name+" · "+c.role,"别名："+(i===0?"小满":"—")+" · 当前音色 "+(v?v.name:"待分配"),"详情","page:roleDetail");
+  return ACTROW(c.name+" · "+c.role,"别名："+(i===0?"小满":"—")+" · 当前音色 "+(v?v.name:"待分配"),"详情","fx:roleOpen:"+i);
  }))
 ]},
-roleDetail:{t:"全书角色详情",sub:"林小满 · 选声后返回原章 · 换声重录三选一",secs:[
+roleDetail:function(){var sc=FX.selChapter||{book:0,idx:11};var b=BOOKS[sc.book]||BOOKS[0];var titles=admChapterTitles(b);
+ var c=FX.selCharObj||CHARS[FX.selChar||0]||CHARS[0];
+ return {t:"全书角色详情",sub:c.name+" · 《"+b.title+"》 · 选声后返回原章 "+(titles[sc.idx]||"")+" · 换声重录三选一",secs:[
  SEC("角色",[
-  KV("姓名","林小满"),KV("性别 / 年龄","女 · 26"),KV("性格","性子慢，记性极好"),
+  KV("姓名",c.name),KV("角色",c.role||"主要人物"),KV("简介",c.desc||""),
+  KV("绑定","角色 ID "+(FX.selChar||0)+" · 原章 "+(titles[sc.idx]||"")),
   L("人物标签","charTags","冲突拦截、chips 编辑","i-filter"),
   L("别名与合并","aliasMerge","批量别名、合并确认","i-people")
  ]),
@@ -3974,17 +3986,17 @@ roleDetail:{t:"全书角色详情",sub:"林小满 · 选声后返回原章 · �
   ACTROW("青衣","普通话 · Fish Audio · 女声","试听","toast:试听中 · 会消耗用量（原型模拟）"),
   ACTROW("温润女声","普通话 · Speechify · 女声","试听","toast:试听中 · 会消耗用量（原型模拟）"),
   ACTROW("小镇群像","音色组 · 多人场景","试听","toast:试听中 · 会消耗用量（原型模拟）"),
-  B("换声并重录","page:recastDialog","primary")
+  B("换声并重录","page:recastDialog","primary"),
+  B("选声完成，返回原章","back")
  ])
-]},
-recastDialog:{t:"换声重录",sub:"三选一：今后生效 / 本章 / 全部已有录音",secs:[
+ ]}},
+recastDialog:{t:"换声重录",sub:"三选一：仅今后生效（不建任务）/ 本章 / 全部已有录音；无费用勾选",secs:[
  SEC("重录范围",[
   SEG("范围",[["future","仅今后生效"],["chapter","重录本章该角色"],["all","重录该角色全部已有录音"]],"chapter"),
   KV("实际章数","本章 1 章 · 全部已有录音 14 章（跳过 3 章空缺）"),
-  KV("预计用量","约 860 句 · 约 ¥2.6（原型示例）"),
-  CK("我确认产生上述费用","",false),
-  NOTE("空缺章节（该角色未出场或无录音）自动跳过，不计费。"),
-  B("开始重录","toast:重录任务已创建 · 进度在任务中心（原型模拟）","primary")
+  KV("预计用量","约 860 句 · 约 ¥2.6（原型示例，无额外费用勾选）"),
+  NOTE("「仅今后生效」只保存配音、不创建重录任务；重录本章/全部才创建任务。空缺章节自动跳过。完成后返回原章。"),
+  B("确认换声","fx:recastApply","primary")
  ])
 ]},
 charTags:{t:"人物标签",sub:"标签冲突会被拦截，不静默覆盖",secs:[
@@ -4009,28 +4021,13 @@ aliasMerge:{t:"别名与合并",sub:"批量别名、把同一人物的两个条�
 ]},
 aiTasks:{t:"AI 分析任务",sub:"列表、详情、控制、全书发起与结果",secs:[
  SEC("任务",[
-  ACTROW("全书分析 · 《海边小镇》","已完成 · 今天 20:12","详情","page:aiTaskDetail"),
-  ACTROW("章节分析 · 第十二章","进行中 62%","详情","page:aiTaskDetail"),
-  ACTROW("人物简介 · 《纸上灯火》","失败 · BRIEF_MODEL_TIMEOUT","详情","page:aiTaskDetail"),
+  ACTROW("角色分析 · 《海边小镇》 #6","已完成 · 今天 21:02","详情","fx:taskOpen:6"),
+  ACTROW("章节合成 · 《海边小镇》 #2","进行中 34%","详情","fx:taskOpen:2"),
+  ACTROW("人物简介 · 《纸上灯火》 #3","失败 · BRIEF_MODEL_TIMEOUT","详情","fx:taskOpen:3"),
   B("发起全书分析","confirm:fullAnalysis","primary")
  ])
 ]},
-aiTaskDetail:{t:"AI 任务详情",sub:"控制与结果都在这里",secs:[
- SEC("详情",[
-  KV("类型","全书分析"),KV("书籍","《海边小镇》"),KV("状态","进行中 62%"),
-  KV("模型","rules-1 + LLM 复核"),KV("用量","约 18k tokens（原型示例）")
- ]),
- SEC("控制",[
-  ACTROW("暂停","暂停后可恢复","暂停","toast:任务已暂停（原型模拟）"),
-  ACTROW("恢复","从暂停处继续","恢复","toast:任务已恢复（原型模拟）"),
-  ACTROW("重试","失败后重新排队","重试","toast:任务已重新排队（原型模拟）"),
-  ACTROW("取消任务","已产生的用量不退回","取消","confirm:cancelTask",true)
- ]),
- SEC("结果",[
-  INFO("分析结果","人物 5 · 关系 6 · 台词归属 1,204 句","","i-task"),
-  L("人物复核","charReview","证据、编辑、合并、改归属","i-people")
- ])
-]},
+aiTaskDetail:function(){return taskDetailDef()},
 charReview:{t:"人物复核",sub:"浏览证据、编辑人物、合并、改发言归属",secs:[
  SEC("证据",[
   H('<div class="fx-quote">证据：第十二章「小满蹲下来，把耳朵贴在冰凉的石板上。」→ 发言/动作归属林小满。</div>'),
@@ -4078,19 +4075,7 @@ pronounceDiff:{t:"差量预览",sub:"确认应用前，只看会变的部分",se
   B("返回修改","back")
  ])
 ]},
-taskDetail:{t:"任务详情",sub:"字段、源跳转与控制",secs:[
- SEC("字段",[
-  KV("任务","人物简介生成"),KV("书籍","《纸上灯火》"),KV("状态","失败"),
-  KV("错误码","BRIEF_MODEL_TIMEOUT"),KV("创建时间","今天 19:40"),KV("进度","18%"),
-  ACTROW("源跳转","跳到这本书的管理详情","打开","fx:taskSource")
- ]),
- SEC("控制",[
-  ACTROW("暂停 / 恢复","进行中任务可暂停","暂停","toast:任务已暂停（原型模拟）"),
-  ACTROW("重试","重新排队","重试","toast:任务已重新排队（原型模拟）"),
-  ACTROW("结果未知时重试","状态不明时重试需确认，避免重复计费","确认重试","confirm:retryUnknown"),
-  ACTROW("取消任务","取消需确认","取消","confirm:cancelTask",true)
- ])
-]},
+taskDetail:function(){return taskDetailDef()},
 autoStock:{t:"自动准备库存",sub:"提前合成常用章节，听书不用等",secs:[
  SEC("库存",[
   INFO("已准备","后续 5 章音频就绪","运行中","i-voice"),
@@ -4341,11 +4326,12 @@ memberEdit:{t:"编辑 / 添加成员",sub:"完整权限表单与可读预览",se
   IN("初始口令","","留空则发邀请链接设置","password")
  ]),
  SEC("访问范围（书籍分组授权）",[
-  NOTE("新成员默认无书籍权限；勾选分组后才可读组内书。"),
-  CK("家人书单","3 本书",true),CK("孩子书单","2 本书",false)
+  NOTE("新建成员默认清空单书及分组：单书不勾、分组不勾，开户后另行授权。"),
+  CK("家人书单（分组）","3 本书",false),CK("孩子书单（分组）","2 本书",false),
+  CK("《海边小镇》（单书）","单书授权",false),CK("《长安夜行》（单书）","单书授权",false)
  ]),
  SEC("可读预览",[
-  INFO("可读 3 本","家人书单组内书；未授权的书不出现在书架","","i-book"),
+  INFO("可读 0 本","默认无书籍权限；未授权的书不出现在书架","","i-book"),
   L("权限试算全表","permTrial","逐本看可读与原因","i-shield"),
   B("保存成员","toast:成员已保存（原型模拟）","primary"),
   ACTROW("放弃草稿","","放弃","confirm:discardDraft",true)
@@ -4373,22 +4359,28 @@ memberCreds:{t:"成员凭据与会话",sub:"批准、撤销、改密、补办",s
  ]),
  SEC("补办",[
   ACTROW("重置密码","生成一次性改密链接","改密","toast:改密链接已生成（原型模拟）"),
-  ACTROW("补办 activate","生成激活邀请","补办","page:invites"),
-  ACTROW("补办 recover","生成恢复邀请，替换旧凭据","补办","page:invites")
+  ACTROW("补办 activate","指定成员 · 最长 60 分钟","补办","page:invites"),
+  ACTROW("补办 recover","指定成员 · 最长 60 分钟 · 替换旧凭据","补办","page:invites")
  ])
 ]},
 invites:{t:"邀请管理",sub:"签发、回执二维码一次展示、撤销与重签",secs:[
  SEC("邀请列表",[
   ACTROW("小周 · 待加入","7 天有效 · 今天签发","撤销","confirm:inviteRevoke",true),
-  ACTROW("陈阿姨 · 已加入","30 天有效 · 已使用","重签","confirm:inviteReissue")
+  ACTROW("陈阿姨 · 已加入","7 天有效 · 已使用 · 普通成员","重签","confirm:inviteReissue")
  ]),
- SEC("签发邀请",[
-  SEL("有效期",["7 天","30 天","90 天"]),
-  SEL("加入后角色",["成员","管理员"]),
-  NOTE("邀请加入默认无书籍权限；加入后再单独授权，链接不能自动获得某本书。"),
+ SEC("签发邀请（新成员）",[
+  SEL("有效期",["1 天","3 天","7 天（最长）"]),
+  KV("加入后角色","普通成员（邀请不能加入为管理员）"),
+  NOTE("邀请最长 7 天，只能普通成员，默认无书籍权限；加入后再单独授权。签发须走管理员验证流程。"),
   CK("已核实对方身份","签发前勾选确认",false),
-  B("签发邀请","fx:inviteIssue","primary"),
+  B("签发邀请（管理员验证）","fx:inviteIssue","primary"),
   H('<div id="fxInviteReceipt"></div>')
+ ]),
+ SEC("激活 / 恢复（指定成员）",[
+  SEL("指定成员",MEMBERS.map(function(m){return m.name+" "+m.user})),
+  SEL("有效期",["15 分钟","30 分钟","60 分钟（最长）"]),
+  NOTE("激活及恢复须指定成员，最长 60 分钟；恢复会替换旧凭据、全会话退出。签发须走管理员验证流程。"),
+  B("签发激活/恢复链接（管理员验证）","fx:inviteActivateIssue","primary")
  ])
 ]},
 authSettings:{t:"认证与安全设置",sub:"登录方式、预检分步切换与进度",secs:[
@@ -4601,7 +4593,7 @@ autoCast:{title:"自动匹配配音",desc:"按性别年龄为未分配角色匹�
 mergeChar:{title:"合并人物",desc:"台词、配音、标签全部并入目标人物，不可撤销。",label:"合并",danger:true,after:"toast:人物已合并（原型模拟）"},
 cancelTask:{title:"取消任务",desc:"已产生的用量不退回。",label:"取消任务",danger:true,after:"toast:任务已取消（原型模拟）"},
 retryUnknown:{title:"结果未知，确认重试",desc:"上次请求结果未知，重试可能重复计费。确认仍要重试？",label:"确认重试",danger:true,after:"toast:已重新排队（原型模拟）"},
-fullAnalysis:{title:"发起全书分析",desc:"全书分析会产生模型用量；人物简介仍需分析后手动触发。",label:"发起分析",after:"toast:全书分析已排队（原型模拟）"},
+fullAnalysis:{title:"发起全书分析",desc:"全书分析会产生模型用量；分析完成后人物简介自动生成。",label:"发起分析",after:"toast:全书分析已排队（原型模拟）"},
 pronounceReset:{title:"恢复默认断句",desc:"清除本书全部纠音，受影响章节重新合成。",label:"恢复默认",danger:true,after:"toast:已恢复默认断句（原型模拟）"},
 dissolveGroup:{title:"解散音色组",desc:"绑定该组的角色回退到单音色。",label:"解散",danger:true,after:"toast:音色组已解散（原型模拟）"},
 restoreTags:{title:"恢复官方标签",desc:"官方标签恢复为出厂集合，自定义标签保留。",label:"恢复",after:"toast:官方标签已恢复（原型模拟）"},
@@ -4704,7 +4696,7 @@ aiQuoteRender:function(){var e=$("#fxAiQuote");if(!e)return;
   ?'<div class="fx-quote">引用：「石板一块挨着一块，一直伸进雾里。」'+
     '<button class="adm-act" data-act="fx-do" data-v="fx:aiQuoteRemove" style="margin-left:8px">移除引用</button></div>'
   :'<p class="adm-card-note" style="padding:12px 16px">未引用选文，可在阅读器选词后点「AI 问书」带入。</p>'},
-briefTriggerDo:function(){var b=BOOKS[S.peopleBook]||admBook();triggerBrief(b);fxBack()},
+briefAutoInfo:function(){toast("人物简介自动生成，无手动触发入口（原型模拟）")},
 coverRemove:function(){var e=$("#fxCoverUndo");
  if(e)e.innerHTML='<div class="fx-banner" style="margin:12px 16px">封面已移除。<button class="adm-btn ghost" data-act="fx-do" data-v="toast:封面已撤销移除（原型模拟）">撤销移除</button></div>'},
 editBookSave:function(){toast("资料已保存（原型模拟）");fxBack();renderAdmin();renderShelf()},
@@ -4720,16 +4712,26 @@ importFiles:function(){var e=$("#fxImportFiles");
 catEdit:function(){toast("分类编辑：改名后书目自动跟随（原型模拟）")},
 groupEdit:function(){toast("规则组编辑：名称 / 说明 / 启用（原型模拟）")},
 reprocessStart:function(){ADMIN_TASKS.unshift({id:nextTaskId++,kind:"synth",title:"重新处理",bookId:S.adminBook,status:"queued",progress:0,time:"刚刚",waitReason:"同章互斥排队"});toast("已提交并入队 · 等待原因在任务中心（原型模拟）");fxBack()},
-taskSource:function(){fxCloseAll();S.adminTab="books";S.adminSub="book";setView("admin")},
+taskSource:function(){var t=selTaskObj();S.adminBook=t.bookId;fxCloseAll();S.adminTab="books";S.adminSub="book";setView("admin")},
+recastApply:function(){var scope=FX.state["recastDialog|0|0|范围"]||"chapter";var c=FX.selCharObj||CHARS[FX.selChar||0];
+ if(scope==="future"){toast(c.name+"配音已保存 · 仅今后生效，未创建重录任务（原型模拟）")}
+ else{ADMIN_TASKS.unshift({id:nextTaskId++,kind:"synth",title:scope==="all"?"换声重录（全部已有录音）":"换声重录（本章）",bookId:(FX.selChapter||{}).book||0,status:"queued",progress:0,time:"刚刚",waitReason:"同章互斥排队",blockedBy:2});
+  toast(c.name+"重录任务已创建 · 进度在任务中心（原型模拟）")}
+ fxBack();fxBack()},
+taskControl:function(op){var t=selTaskObj();
+ if(op==="retry"){t.status="running";t.progress=6;t.time="刚刚";delete t.err;if(t.kind==="brief"&&BOOKS[t.bookId])BOOKS[t.bookId].brief="running";auditAdd("重试任务 #"+t.id+" "+t.title);toast("任务 #"+t.id+" 已重新排队（原型模拟）");fxRenderPage()}
+ else if(op==="pause"){toast("任务 #"+t.id+" 已暂停/恢复（原型模拟）")}
+ else if(op==="cancel"){fxConfirm({title:"取消任务 #"+t.id,desc:"只取消所选任务 #"+t.id+"「"+t.title+"」，已产生的用量不退回。",label:"取消任务",danger:true,after:function(){t.status="failed";t.err="CANCELLED";auditAdd("取消任务 #"+t.id+" "+t.title);toast("任务 #"+t.id+" 已取消（原型模拟）");fxRenderPage()}})}},
 adminConfirmDemo:function(){FX.state.noLocalVerify=!!FX.state["adminConfirmDemo|0|0|模拟无本地验证方式"];
  fxConfirm({title:"演示高风险操作",desc:"这是一次 AdminConfirm 演示，取消不执行。",label:"继续",
   verify:"admin",after:"toast:AdminConfirm 演示完成（原型模拟）"})},
-inviteIssue:function(){var e=$("#fxInviteReceipt");
- if(e)e.innerHTML='<div class="fx-qr" role="img" aria-label="邀请二维码（原型示意）"></div>'+
-  '<div class="link-box" style="margin:0 16px">https://bookshelf.example.com/invite/原型示例链接</div>'+
-  '<p class="adm-card-note" style="padding:12px 16px">回执只展示一次：链接与二维码现在复制保存，离开页面后不再显示。</p>'+
-  '<div class="fx-btns"><button class="adm-btn ghost" data-act="fx-do" data-v="toast:邀请链接已复制（原型模拟）">复制邀请链接</button></div>';
- auditAdd("签发成员邀请")},
+inviteIssue:function(){fxConfirm({title:"签发邀请",desc:"新成员邀请最长 7 天、只能普通成员、默认无书籍权限。签发须走管理员验证流程。",label:"继续验证",verify:"admin",after:function(){var e=$("#fxInviteReceipt");
+  if(e)e.innerHTML='<div class="fx-qr" role="img" aria-label="邀请二维码（原型示意）"></div>'+
+   '<div class="link-box" style="margin:0 16px">https://bookshelf.example.com/invite/原型示例链接</div>'+
+   '<p class="adm-card-note" style="padding:12px 16px">回执只展示一次：最长 7 天 · 普通成员 · 默认无书籍权限。</p>'+
+   '<div class="fx-btns"><button class="adm-btn ghost" data-act="fx-do" data-v="toast:邀请链接已复制（原型模拟）">复制邀请链接</button></div>';
+  auditAdd("签发普通成员邀请（最长 7 天，管理员验证后）");toast("邀请已签发（原型模拟）")}})},
+inviteActivateIssue:function(){fxConfirm({title:"签发激活/恢复链接",desc:"指定成员、最长 60 分钟。签发须走管理员验证流程。",label:"继续验证",verify:"admin",after:function(){auditAdd("签发指定成员激活/恢复链接（最长 60 分钟，管理员验证后）");toast("激活/恢复链接已签发（原型模拟）")}})},
 authSwitch:function(){var e=$("#fxAuthProgress");
  if(e)e.innerHTML='<div class="fx-field"><label>切换进度 · 第 2 / 3 步（预检完成，等待确认）</label>'+
   '<div class="fx-meter"><i style="width:66%"></i></div>'+
@@ -4782,7 +4784,8 @@ document.addEventListener("click",function(e){
    if(r2){r2.value=parseFloat(v);$("#fxSpeedVal").textContent=v}}
   fxRenderPage()}
  else if(act==="fx-confirm-ok"){var o=fxConfirmState;
-  if(o&&o.verify)fxVerifyStep();
+  if(o&&o.verify==="admin"&&FX.state.noLocalVerify){fxConfirmState=null;fxCloseSheet();toast("无本地凭据：已按原确认执行并记审计（原型模拟）");fxDoAfter(o.after)}
+  else if(o&&o.verify)fxVerifyStep();
   else{fxConfirmState=null;fxCloseSheet();if(o)fxDoAfter(o.after)}}
  else if(act==="fx-verify-ok"){var o2=fxConfirmState;fxConfirmState=null;fxCloseSheet();
   toast("验证通过");if(o2)fxDoAfter(o2.after)}
@@ -4810,7 +4813,8 @@ document.addEventListener("click",function(e){
   S.adminQuery="";FX.adminBookPage=1;renderAdmin(false)}
  else if(act==="fx-adm-book-page"){FX.adminBookPage=Math.max(1,FX.adminBookPage+parseInt(v,10));renderAdmin()}
  else if(act==="fx-book-more"){S.adminBook=parseInt(v,10);fxOpen("bookMore")}
- else if(act==="fx-task-detail"){fxOpen("taskDetail")}
+ else if(act==="fx-task-detail"){FX.selTask=parseInt(v,10);fxOpen("taskDetail")}
+ else if(act==="fx-chapter"){var cp2=v.split(":");FX.selChapter={book:parseInt(cp2[0],10),idx:parseInt(cp2[1],10)};S.adminBook=FX.selChapter.book;fxOpen("chapterDetail")}
  else if(act==="fx-voice-scope"){FX.voiceScope=v;renderVoiceSheet(true)}
  else if(act==="fx-member-pending"){FX.memberPending=!FX.memberPending;renderAdmin()}
 },true);
@@ -5204,7 +5208,7 @@ var COVERAGE=[
  ["章节音频播放器、录音详情、删音频确认、生成/重生成","章节详情音频 tab"],
  ["章节分析台词、语气标签","分析 tab / 台词页"],
  ["范围选择（章节标题选择器/最近收听章/连续章数）","范围选择页"],
- ["reprocess（模式、用量费用勾选、提交后入队排队）","重新处理页"],
+ ["reprocess（模式、用量预览无费用勾选、提交后入队排队）","重新处理页"],
  ["人物配音列表（搜索、别名标签、当前音色、换声试听）","人物配音页"],
  ["分角色启用确认、替补策略、自动匹配确认","人物配音页顶部"],
  ["角色详情、换声选择器（单音色/音色组 tab、试听文本）","角色详情页"],
@@ -5215,11 +5219,11 @@ var COVERAGE=[
  ["AI 分析任务列表/详情/控制、全书发起、结果","AI 分析任务页"],
  ["人物复核（证据、编辑、合并、改归属、草稿/确认、放弃）","人物复核页"],
  ["断句纠音（片段、标音拼音同音停顿、范围、恢复默认、差量预览）","断句纠音三页"],
- ["人物简介触发（brief_status 四态、仅管理员完整分析后）","书详情 + 触发页"]
+ ["人物简介自动生成（brief_status 四态、无手动入口、旧简介继续展示）","书详情 + 触发页"]
 ]],
 ["管理端 · 任务/音色库/标签",[
- ["任务中心活动/历史双视图（参数筛选 view/book/blocked_by、具体进度、等待阻塞原因）","任务页"],
- ["任务详情（字段、源跳转、暂停恢复重试、取消、结果未知重试）","任务行「详情」"],
+ ["任务中心活动/历史双视图（筛选取交集、blocked_by 实际任务 ID、具体进度、等待阻塞原因）","任务页"],
+ ["任务详情（绑定所选任务 ID、源跳转、暂停恢复重试、取消、结果未知重试）","任务行「详情」"],
  ["自动准备库存（暂停恢复、范围补齐、全书分析、收听配音折叠）","自动准备库存页"],
  ["范围定向补齐（选书范围缺口预览确认）","范围补齐页"],
  ["音色/音色组双 tab、未配置空态","服务 → 音色库"],
